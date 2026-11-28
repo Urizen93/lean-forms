@@ -114,13 +114,6 @@ inductive ComponentNode : (Γ : Context) → (model state output : Type) → (ho
       (caption : Computation Γ α String)
       (action : Action Γ α)
       : ComponentNode Γ α (Option PendingCall) Unit 0
-  | tabBar {Γ : Context}
-      {α : Type}
-      {n : Nat}
-      (label : Computation Γ α String)
-      (active : Var Γ (Fin n))
-      (tabs : Computation Γ α (Vector String n))
-      : ComponentNode Γ α Unit Unit 0
   | withAvailability {Γ : Context}
       {α β state : Type}
       {holes : Nat}
@@ -147,6 +140,7 @@ inductive ComponentNode : (Γ : Context) → (model state output : Type) → (ho
       (options : Computation Γ α (SelectOptions Key β))
       (selected : β → Key)
       (availability : Computation Γ α (SelectOption Key β → OptionAvailability))
+      (hint : ChoiceHint)
       : ComponentNode Γ α Unit Unit 0
   | lookup {Γ : Context}
       {α Key Details : Type}

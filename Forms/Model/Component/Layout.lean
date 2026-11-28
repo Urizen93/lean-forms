@@ -15,11 +15,24 @@ namespace ViewRef
 export Member (here there)
 end ViewRef
 
+/-- How a group draws its children; it does not change what they mean. -/
+inductive GroupHint where
+  | plain
+  /-- A section of the page under a heading. -/
+  | titled
+  | columns
+  deriving DecidableEq, Repr
+
+inductive ChoiceHint where
+  | plain
+  | tabs
+  deriving DecidableEq, Repr
+
 mutual
 /-- Arranges the presentations in scope without owning or evaluating them. -/
 inductive Layout (Δ : ViewContext) where
   | fill {holes : Nat} (view : ViewRef Δ holes) (contents : Fills Δ holes)
-  | group (label : Option String) (children : List (Layout Δ))
+  | group (label : Option String) (hint : GroupHint) (children : List (Layout Δ))
 
 inductive Fills (Δ : ViewContext) : (holes : Nat) → Type where
   | nil : Fills Δ 0
@@ -42,7 +55,7 @@ def Layout.rename
   (rename : {holes : Nat} → ViewRef Δ holes → ViewRef Δ' holes)
   : Layout Δ → Layout Δ'
   | .fill view contents => .fill (rename view) (Fills.rename rename contents)
-  | .group label children => .group label (Layout.renameAll rename children)
+  | .group label hint children => .group label hint (Layout.renameAll rename children)
 
 def Layout.renameAll
   {Δ Δ' : ViewContext}

@@ -4,6 +4,7 @@ public import Forms.Runtime.Identity
 public import Forms.Model.Diagnostic
 public import Forms.Model.Evidence
 public import Forms.Model.Format
+public import Forms.Model.Component.Layout
 
 @[expose] public section
 
@@ -64,21 +65,18 @@ inductive Value where
 inductive Editor where
   | field (value : Value) (evidence : Evidence)
   /-- `selected` is the active option's `value`, or empty when no option matches. -/
-  | choice (selected : String) (options : List SelectableOption)
+  | choice (selected : String) (options : List SelectableOption) (hint : Model.ChoiceHint)
   | lookup (picked : Option ChoiceOption) (search : Option Search)
   /-- A button; its argument is ignored. -/
   | action
-  /-- Tab labels with `active` selected; its argument is the chosen tab's index. -/
-  | tabs (active : Nat) (labels : List String)
   | hostWidget (contract : String) (input : Lean.Json)
   deriving BEq
 
 def Editor.disabledChoice : Editor → Option String
-  | .choice selected options => (options.find? (·.value == selected)).bind (·.disabledReason)
+  | .choice selected options _ => (options.find? (·.value == selected)).bind (·.disabledReason)
   | .field ..
   | .lookup ..
   | .action
-  | .tabs ..
   | .hostWidget .. => none
 
 def Editor.retiresRejection (before now : Editor) : Bool :=
@@ -87,8 +85,7 @@ def Editor.retiresRejection (before now : Editor) : Bool :=
   | .field ..
   | .choice ..
   | .lookup ..
-  | .action
-  | .tabs .. => false
+  | .action => false
 
 structure Control where
   key : ControlKey
@@ -107,7 +104,7 @@ mutual
 inductive View where
   | hidden
   | control (control : Control)
-  | stack (label : Option String) (children : List View)
+  | stack (label : Option String) (hint : Model.GroupHint) (children : List View)
   | computed (label text : String)
   | marker (reports : List Model.ReportMessage)
   /-- `messages` are about the list as a whole. -/
@@ -129,12 +126,12 @@ deriving instance BEq for View, TableRow
 def View.ofList : List View → View
   | [] => .hidden
   | [view] => view
-  | views => .stack none views
+  | views => .stack none .plain views
 
 mutual
 def View.controls : View → List Control
   | .control c => [c]
-  | .stack _ children => View.controlsAll children
+  | .stack (children := children) .. => View.controlsAll children
   | .list (children := children) .. => View.controlsAll children
   | .table (rows := rows) (footer := footer) .. => View.controlsRows rows ++ footer.controls
   | .keyed _ body => body.controls
@@ -164,9 +161,9 @@ def View.dedupeFrom (seen : List ControlKey) : View → DedupeResult View
       { deduped := .computed c.label duplicateNote, seen }
     else
       { deduped := .control c, seen := c.key :: seen }
-  | .stack label children =>
+  | .stack label hint children =>
     let result := View.dedupeAll seen children
-    { deduped := .stack label result.deduped, seen := result.seen }
+    { deduped := .stack label hint result.deduped, seen := result.seen }
   | .list label children messages =>
     let result := View.dedupeAll seen children
     { deduped := .list label result.deduped messages, seen := result.seen }
@@ -203,7 +200,7 @@ def View.dedupe (view : View) : View :=
 def View.title (view : View) : String :=
   let rec labelOf : View → String
     | .control c => c.label
-    | .stack label _ => label.getD ""
+    | .stack label .. => label.getD ""
     | .list label .. => label
     | .table label .. => label
     | .computed label .. => label
@@ -221,7 +218,6 @@ def Control.editable (control : Control) : Bool :=
     | .choice .. => true
     | .lookup .. => true
     | .action => false
-    | .tabs .. => false
     | .hostWidget .. => true
 
 /-- Whether the control keeps errors about input that did not enter the model. -/
@@ -233,7 +229,6 @@ def Control.acceptsDrafts (control : Control) : Bool :=
     | .choice .. => false
     | .lookup .. => false
     | .action => false
-    | .tabs .. => false
     | .hostWidget .. => true
 
 def View.resolve

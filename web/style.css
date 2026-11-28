@@ -44,6 +44,10 @@ h1 { overflow-wrap: anywhere; font-size: 32px; line-height: 40px; font-weight: 5
 #controls { display: grid; gap: var(--space-m); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-m); padding: var(--space-xl); }
 .component { min-width: 0; margin: 0; border: 0; padding: 0; }
 .stack { min-width: 0; }
+.titled { min-width: 0; }
+.titled > h2 { font-size: 20px; line-height: 28px; font-weight: 500; margin: var(--space-xl) 0 var(--space-xs); padding-bottom: var(--space-xs); border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-m); }
+@media (max-width: 560px) { .columns { grid-auto-flow: row; } }
 .component .component { margin-top: var(--space-m); }
 .list-item .component { margin-top: 0; }
 legend { max-width: 100%; padding: 0; font-size: 16px; line-height: 24px; font-weight: 500; overflow-wrap: anywhere; }

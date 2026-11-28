@@ -393,14 +393,23 @@ export function Button({ label, variant, disabled, onClick }: FormsReact.Button)
   );
 }
 
-export function TabBar({ label, active, labels, disabled, onChange }: FormsReact.TabBar) {
+export function TabBar({ name, label, value, options, disabled, errors, onChange }: FormsReact.Choice) {
   const form = useLeanForm();
+  const feedback = useId();
   return (
-    <div className="tab-bar" role="tablist" aria-label={label}>
-      {labels.map((tab, index) =>
-        <button key={index} type="button" role="tab" aria-selected={index === active} disabled={disabled}
-          onClick={() => { if (index !== active) form.run(onChange, String(index)); }}>{tab}</button>)}
-    </div>
+    <>
+      <div ref={element => form.registerTarget(name,
+        element?.querySelector<HTMLButtonElement>('button[aria-selected="true"]:enabled') ??
+          element?.querySelector<HTMLButtonElement>('button:enabled') ?? null)}
+        className="tab-bar" role="tablist" aria-label={label}
+        aria-describedby={errors.length === 0 ? undefined : feedback}>
+        {options.map(option =>
+          <button key={option.value} type="button" role="tab" aria-selected={option.value === value}
+            disabled={disabled || option.disabledReason !== null} title={option.disabledReason ?? undefined}
+            onClick={() => { if (option.value !== value) form.run(onChange, option.value); }}>{option.label}</button>)}
+      </div>
+      <Feedback id={feedback} errors={errors} />
+    </>
   );
 }
 
@@ -429,15 +438,27 @@ export function HostWidget(
   );
 }
 
-export function Group({ label, children, errors }: FormsReact.Group) {
+export function Group({ label, hint, children, errors }: FormsReact.Group) {
   const feedback = useId();
+  const heading = useId();
   const message = <Feedback id={feedback} errors={errors} />;
+  const content = hint === 'columns'
+    ? <div className="columns"><Children components={children} /></div>
+    : <Children components={children} />;
+  if (hint === 'titled') {
+    return (
+      <section className="titled" aria-labelledby={label === null ? undefined : heading}
+        aria-describedby={errors.length === 0 ? undefined : feedback}>
+        {label !== null && <h2 id={heading}>{label}</h2>}{content}{message}
+      </section>
+    );
+  }
   if (label === null) {
-    return <div className="stack"><Children components={children} />{message}</div>;
+    return <div className="stack">{content}{message}</div>;
   }
   return (
     <fieldset className="component" {...described(errors, feedback)}>
-      <legend>{label}</legend><Children components={children} />{message}
+      <legend>{label}</legend>{content}{message}
     </fieldset>
   );
 }

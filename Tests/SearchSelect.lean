@@ -41,20 +41,18 @@ private def editor (state : State) : IO Display.Editor :=
 
 private def shown (state : State) : IO String := do
   match ← editor state with
-  | .choice shown _ => return shown
+  | .choice shown .. => return shown
   | .field ..
   | .lookup ..
   | .action
-  | .tabs ..
   | .hostWidget .. => throw (IO.userError "FAIL composed country is no choice")
 
 private def options (state : State) : IO (List Display.SelectableOption) := do
   match ← editor state with
-  | .choice _ options => return options
+  | .choice (options := options) .. => return options
   | .field ..
   | .lookup ..
   | .action
-  | .tabs ..
   | .hostWidget .. => throw (IO.userError "FAIL composed country is no choice")
 
 private def search (state : State) (text : String) : IO State := do
@@ -85,7 +83,6 @@ def run : IO Unit := do
       | .field ..
       | .choice ..
       | .action
-      | .tabs ..
       | .hostWidget .. => false)
   let other ← search chosen "cat"
   check "SearchSelectKeepsChosenWhileSearching"

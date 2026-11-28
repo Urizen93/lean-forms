@@ -33,7 +33,6 @@ private def evidence (control : Display.Control) : Display.Evidence :=
   | .choice .. => .unsupported
   | .lookup .. => .unsupported
   | .action => .unsupported
-  | .tabs ..
   | .hostWidget .. => .unsupported
 
 private def isStale : Display.Evidence → Bool

@@ -30,7 +30,7 @@ private def press
 mutual
 private def texts (label : String) : Display.View → List String
   | .computed name value => if name == label then [value] else []
-  | .stack _ children => textsAll label children
+  | .stack (children := children) .. => textsAll label children
   | .list (children := children) .. => textsAll label children
   | .table (rows := rows) (footer := footer) .. => textsRows label rows ++ texts label footer
   | .keyed _ body => texts label body

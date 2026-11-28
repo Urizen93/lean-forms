@@ -17,7 +17,6 @@ def ComponentNode.initialState
   | .hostWidget .. => ()
   | .computed .. => ()
   | .button .. => none
-  | .tabBar .. => ()
   | .output .. => ()
   | .issues => ()
   | .reports .. => ()

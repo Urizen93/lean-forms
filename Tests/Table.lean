@@ -44,6 +44,7 @@ def run : IO Unit := do
       | first :: second :: _ =>
         first.cells[2]? == some (.group {
           label := none
+          hint := .plain
           children := []
           errors := []
           key := none }) &&

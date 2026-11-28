@@ -131,7 +131,8 @@ def Display.Control.toReact (pending : Bool) (c : Control) : FormsReact.Componen
       errors := Model.Message.errors c.messages
       evidence := evidence.toReact
       onChange := .apply name }
-  | .choice value options => .choice {
+  | .choice value options hint =>
+    let choice : FormsReact.Choice := {
       name
       label := c.label
       value
@@ -140,6 +141,9 @@ def Display.Control.toReact (pending : Bool) (c : Control) : FormsReact.Componen
       disabled
       errors := Model.Message.errors c.messages
       onChange := .apply name }
+    match hint with
+    | .plain => .choice choice
+    | .tabs => .tabBar choice
   | .field (.choices values options) evidence => .choices {
       name
       label := c.label
@@ -158,32 +162,37 @@ def Display.Control.toReact (pending : Bool) (c : Control) : FormsReact.Componen
       errors := Model.Message.errors c.messages
       onChange := .apply name }
   | .action => .button { label := c.label, variant := .secondary, disabled, onClick := .press name }
-  | .tabs active labels =>
-    .tabBar { name, label := c.label, active, labels, disabled, onChange := .apply name }
   | .hostWidget contract input => .hostWidget {
       name, contract, input, disabled
       label := c.label
       errors := Model.Message.errors c.messages
       onChange := .apply name }
 
+def _root_.Forms.Model.GroupHint.toReact : Model.GroupHint → FormsReact.GroupHint
+  | .plain => .plain
+  | .titled => .titled
+  | .columns => .columns
+
 /-- A group with no label or messages. -/
 def plainGroup
   (key : Option String)
   (children : List FormsReact.Component)
   : FormsReact.Component :=
-  .group { label := none, children, errors := [], key }
+  .group { label := none, hint := .plain, children, errors := [], key }
 
 mutual
 def Display.View.toReact (pending : Bool) : View → Option FormsReact.Component
   | .hidden => none
   | .control c => some (c.toReact pending)
-  | .stack label children => some (.group {
+  | .stack label hint children => some (.group {
       label := label.filter (!·.isEmpty)
+      hint := hint.toReact
       children := children.filterMap (·.toReact pending)
       errors := []
       key := none })
   | .list label children messages => some (.group {
       label := some label
+      hint := .plain
       children := children.filterMap (·.toReact pending)
       errors := Model.Message.errors messages
       key := none })

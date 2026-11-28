@@ -80,7 +80,7 @@ def explicitTableSummary : Component [] (Collection String) String :=
     .own Forms.ExampleForms.Outputs.selectionTable <|
       .own (Forms.ExampleForms.Presentation.summary .here) <|
         .layout { inputs := inputs[.ui (.here : InputRef _ String)], run := id }
-          (.const (.group (some "Selected items") [.place .here, .place (.there .here)]))
+          (.const (.group (some "Selected items") .plain [.place .here, .place (.there .here)]))
 
 example : Forms.ExampleForms.Presentation.tableSummary = explicitTableSummary := rfl
 
@@ -93,7 +93,7 @@ def explicitSharedTabs : Component [] Nat Nat :=
             (Forms.ExampleForms.Presentation.pane (.there (.there (.there .here))) "Second pane") <|
             .layout { inputs := inputs[.ui (.there (.there (.there (.there .here))))], run := id } {
               inputs := inputs[.ui (.there (.there (.there .here)))]
-              run := fun (active : Fin 2) => .group (some "Shared state across tabs") [
+              run := fun (active : Fin 2) => .group (some "Shared state across tabs") .plain [
                 .place (.there (.there .here)),
                 #v[.place (.there .here), .place .here][active]] }
 
@@ -192,7 +192,7 @@ def collectionRows
         run := fun shared (row : PointedList (Item Nat)) => shared + row.current.value };
       own% remove := .button "Remove" (.set ref[removed] (.const true));
       .layout { inputs := inputs[ref[value]], run := id }
-        (.const (.group none [.place view[value], .place view[remove]])))
+        (.const (.group none .plain [.place view[value], .place view[remove]])))
     .list
 
 example {Γ : Context} (shared : Var Γ Nat) : collectionRows shared =
@@ -202,7 +202,7 @@ example {Γ : Context} (shared : Var Γ Nat) : collectionRows shared =
         run := fun shared (row : PointedList (Item Nat)) => shared + row.current.value }) <|
         .own (.button "Remove" (.set (.there Ref.rowRemoved) (.const true))) <|
           .layout { inputs := inputs[.ui (.there .here : InputRef _ Nat)], run := id }
-            (.const (.group none [.place (.there .here), .place .here])))
+            (.const (.group none .plain [.place (.there .here), .place .here])))
       .list) := rfl
 
 
@@ -225,7 +225,7 @@ def anonymousOwners : Component [] Nat Nat := named%
     tabs% _, bar := "First", #v["One"];
     tabs% active, _ := "Second", #v["Two"];
     .layout { inputs := inputs[ref[value], ref[active]], run := fun n _ => n }
-      (.const (.group none [.place view[value], .place view[bar]]))
+      (.const (.group none .plain [.place view[value], .place view[bar]]))
 
 example : anonymousOwners =
     (Component.present <|
@@ -237,7 +237,7 @@ example : anonymousOwners =
                 inputs := inputs[.ui (.there (.there (.there (.there (.there .here))))),
                   .ui (.there .here)]
                 run := fun n _ => n }
-                (.const (.group none [.place (.there (.there (.there .here))),
+                (.const (.group none .plain [.place (.there (.there (.there .here))),
                   .place (.there .here)]))) := rfl
 
 #guard_msgs in
@@ -265,7 +265,7 @@ def stateBetweenOwners : Component [] Nat Nat := named%
     state% _ := false;
     own% display := .computed "Count" { inputs := inputs[ref[producer]], run := toString };
     .layout { inputs := inputs[ref[producer]], run := id }
-      (.const (.group none [.place view[producer], .place view[display]]))
+      (.const (.group none .plain [.place view[producer], .place view[display]]))
 
 example : stateBetweenOwners =
     (Component.present <|
@@ -273,7 +273,7 @@ example : stateBetweenOwners =
         .bind false <|
           .own (.computed "Count" { inputs := inputs[.ui (.there .here)], run := toString }) <|
             .layout { inputs := inputs[.ui (.there (.there .here))], run := id }
-              (.const (.group none [.place (.there .here), .place .here]))) := rfl
+              (.const (.group none .plain [.place (.there .here), .place .here]))) := rfl
 
 def dynamicTabs : Component [] Nat Nat := named%
   present%
@@ -293,7 +293,7 @@ def parenthesizedTabs : Component [] Nat Nat := named%
     own% preview := .computed "Preview" "previewing";
     .layout { inputs := inputs[ref[active]], run := Fin.val } {
       inputs := inputs[ref[active]]
-      run := fun active => .group none [
+      run := fun active => .group none .plain [
         .place view[strip],
         #v[.place view[edit], .place view[preview]][active]] }
 
@@ -304,15 +304,15 @@ def definedTabs : Component [] Nat Nat := named%
     own% preview := .computed "Preview" "previewing";
     .layout { inputs := inputs[ref[active]], run := Fin.val } {
       inputs := inputs[ref[active]]
-      run := fun active => .group none [
+      run := fun active => .group none .plain [
         .place view[strip],
         #v[.place view[edit], .place view[preview]][active]] }
 
 example : parenthesizedTabs = definedTabs := rfl
 
-def displayTabs : Display.Editor := named% .tabs 0 ["Edit", "Preview"]
+def displayTabs : Display.Editor := named% .choice "0" [] .tabs
 
-example : displayTabs = Display.Editor.tabs 0 ["Edit", "Preview"] := rfl
+example : displayTabs = Display.Editor.choice "0" [] .tabs := rfl
 
 def hygienic : Component [] Nat Nat := named%
   state% count := (10 : Nat);

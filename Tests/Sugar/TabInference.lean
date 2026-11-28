@@ -14,7 +14,7 @@ namespace Tests.Sugar
     own% preview := .computed "Preview" { inputs := inputs[path[]], run := id };
     .arrange {
       inputs := inputs[ref[active]]
-      run := fun active => .group none [
+      run := fun active => .group none .plain [
         .place view[bar],
         #v[.place view[edit], .place view[preview]][active]] }
 
@@ -25,7 +25,7 @@ example : tabInference =
           .own (.computed "Preview" { inputs := inputs[path[]], run := id }) <|
             .arrange {
               inputs := inputs[.ui (.there (.there (.there .here)))]
-              run := fun (active : Fin 2) => .group none [
+              run := fun (active : Fin 2) => .group none .plain [
                 .place (.there (.there .here)),
                 #v[.place (.there .here), .place .here][active]] }) := rfl
 
