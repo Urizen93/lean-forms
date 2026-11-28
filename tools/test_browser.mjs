@@ -244,6 +244,15 @@ try {
 
   await example('navigation', `
     check(!field('Street'), 'Address pane should start unplaced');
+    check(document.querySelector('section.titled > h2')?.textContent === 'Navigable person',
+      'Titled group lost its heading');
+    const columns = document.querySelector('.columns');
+    check(columns?.contains(field('Name')) && columns.contains(field('Age')), 'Columns lost their fields');
+    const tab = name => [...document.querySelectorAll('[role=tab]')].find(tab => tab.textContent === name);
+    tab('Address').click();
+    await wait(() => field('Street') && tab('Address').getAttribute('aria-selected') === 'true');
+    tab('Person').click();
+    await wait(() => !field('Street') && field('Name'));
     const visit = [...document.querySelectorAll('button')].find(button =>
       button.textContent === 'Go to address problem');
     visit.click();

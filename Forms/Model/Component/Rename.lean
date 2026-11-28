@@ -41,14 +41,13 @@ def ComponentNode.rename
     .hostWidget contract (target.rename rename) (label.rename rename) (input.rename rename)
   | .computed label value => .computed (label.rename rename) (value.rename rename)
   | .button caption action => .button (caption.rename rename) (action.rename rename)
-  | .tabBar label active tabs => .tabBar (label.rename rename) (rename active) (tabs.rename rename)
   | .withAvailability availability body =>
     .withAvailability (availability.rename rename) (body.rename rename)
   | .onChange react body =>
     .onChange (fun old new => (react old new).rename rename) (body.rename rename)
-  | .select (decidableEq := _) (key := _) target label options selected availability =>
+  | .select (decidableEq := _) (key := _) target label options selected availability hint =>
     .select (target.rename rename) (label.rename rename) (options.rename rename) selected
-      (availability.rename rename)
+      (availability.rename rename) hint
   | .lookup (toJson := _) path label search availability =>
     .lookup path (label.rename rename) (search.rename rename) (availability.rename rename)
   | .output value => .output (value.rename rename)

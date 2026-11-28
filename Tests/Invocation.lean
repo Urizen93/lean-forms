@@ -16,10 +16,12 @@ private def argument : Display.Editor → Option Input
   | .field (.text _ _ _) _ => some (.text "x")
   | .field (.checkbox value) _ => some (.boolean !value)
   | .field (.choices selected _) _ => some (.texts selected)
-  | .choice selected _ => some (.text selected)
+  | .choice (selected := selected) (hint := .plain) .. => some (.text selected)
+  | .choice selected options .tabs =>
+    let values := options.map (·.value)
+    some (.text (values.getD ((values.idxOf selected + 1) % values.length.max 1) selected))
   | .lookup .. => some (.lookup (.search "x"))
   | .action => none
-  | .tabs active labels => some (.text (toString ((active + 1) % labels.length.max 1)))
   | .hostWidget .. => none
 
 private def keyOf

@@ -36,8 +36,7 @@ private def offered (state : State) : IO (List String) := do
   | .field ..
   | .choice ..
   | .lookup ..
-  | .action
-  | .tabs .. => throw (IO.userError "FAIL Accent is no swatch picker")
+  | .action => throw (IO.userError "FAIL Accent is no swatch picker")
 
 private def submitted (state : State) : Bool :=
   (ModelForm.execute (model := Theme) form state .submit).toOption.any fun state =>

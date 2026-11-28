@@ -16,10 +16,10 @@ def summary
   .withOutput (.computed "Selected descriptions" text) text
 
 def summaryAbove : Layout [0, 0] :=
-  .group (some "Selected items") [.place .here, .place (.there .here)]
+  .group (some "Selected items") .plain [.place .here, .place (.there .here)]
 
 def tableAbove : Layout [0, 0] :=
-  .group (some "Selected items") [.place (.there .here), .place .here]
+  .group (some "Selected items") .plain [.place (.there .here), .place .here]
 
 /-- Owns the table and its summary; `arrangement` only decides where they appear. -/
 def tableSummary
@@ -52,7 +52,7 @@ def sharedTabs : Component [] Nat Nat := named%
     own% second := pane ref[shared] "Second pane";
     .layout { inputs := inputs[ref[shared]], run := id } {
       inputs := inputs[ref[active]]
-      run := fun active => .group (some "Shared state across tabs") [
+      run := fun active => .group (some "Shared state across tabs") .plain [
         .place view[strip],
         #v[.place view[first], .place view[second]][active]] }
 
@@ -65,7 +65,7 @@ def noteTabs {Γ : Context} : Component Γ String := named%
       inputs := inputs[path[]], run := fun text => s!"«{text}»" };
     .arrange {
       inputs := inputs[ref[active]]
-      run := fun active => .group none [
+      run := fun active => .group none .plain [
         .place view[strip],
         #v[.place view[edit], .place view[preview]][active]] }
 
@@ -76,7 +76,7 @@ def notes : Component [] (Collection String) Nat := named%
     own% count := .computed "Note count" {
       inputs := inputs[path[]], run := fun notes => toString notes.length };
     .layout { inputs := inputs[path[]], run := Collection.length }
-      (.const (.group none [.place view[count], .place view[list]]))
+      (.const (.group none .plain [.place view[count], .place view[list]]))
 
 def initialNotes : Collection String := .numbered ["First note", "Second note"]
 

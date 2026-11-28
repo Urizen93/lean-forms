@@ -45,7 +45,7 @@ def tabs : Component [] String := named%
     own% preview := .computed "Preview" { inputs := inputs[path[]], run := id };
     .arrange {
       inputs := inputs[ref[active]]
-      run := fun active => .group none [
+      run := fun active => .group none .plain [
         .place view[bar],
         #v[.place view[edit], .place view[preview]][active]] }
 
@@ -58,7 +58,7 @@ example :
         own% preview := .computed "Preview" { inputs := inputs[path[]], run := id };
         .arrange {
           inputs := inputs[ref[active]]
-          run := fun active => .group none [
+          run := fun active => .group none .plain [
             .place view[bar],
             #v[.place view[edit], .place view[preview]][active]] }) := rfl
 

@@ -204,14 +204,14 @@ def run : IO Unit := do
   let some shipping := (ModelView.render shippingChoices shippingState.value shippingState.fetchState [] Env.nil).controls.head?
     | throw (IO.userError "FAIL no shipping choice")
   check "RemoteFallbackOffersPickup" (match shipping.input with
-    | .choice _ options => options.any (·.value == "pickup")
+    | .choice (options := options) .. => options.any (·.value == "pickup")
     | _ => false)
   let shippingState ← IO.ofExcept (ModelForm.execute (model := Order) shippingChoices shippingState
     (.loaded (← pendingFetch shippingState layoutRequest) (.ok (toJson true))))
   check "RemoteLoadedChoiceKeepsKey"
     ((ModelView.render shippingChoices shippingState.value shippingState.fetchState [] Env.nil).controls.any fun control =>
       control.key == shipping.key && match control.input with
-        | .choice _ options => options.map (·.value) == ["standard"]
+        | .choice (options := options) .. => options.map (·.value) == ["standard"]
         | _ => false)
   let rejected ← IO.ofExcept (ModelForm.execute (model := Order) shippingChoices shippingState
     (.apply shipping.key (some (.text "pickup"))))

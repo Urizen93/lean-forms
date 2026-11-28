@@ -21,11 +21,10 @@ private def control (state : ModelForm.State form) (label : String) : IO Display
   return control
 
 private def options : Display.Editor → List Display.SelectableOption
-  | .choice _ options => options
+  | .choice (options := options) .. => options
   | .field ..
   | .lookup ..
   | .action
-  | .tabs ..
   | .hostWidget .. => []
 
 private def speed (state : ModelForm.State form) (label : String) : IO Display.SelectableOption := do

@@ -21,10 +21,10 @@ def widgetName : Editor → String
   | .field (.text .uuid _ _) _ => "uuidInput"
   | .field (.checkbox _) _ => "checkbox"
   | .field (.choices ..) _ => "choices"
-  | .choice .. => "choice"
+  | .choice (hint := .plain) .. => "choice"
+  | .choice (hint := .tabs) .. => "tabs"
   | .lookup .. => "lookup"
   | .action => "action"
-  | .tabs .. => "tabs"
   | .hostWidget .. => "hostWidget"
 
 def controlToJson (control : Control) : Json :=

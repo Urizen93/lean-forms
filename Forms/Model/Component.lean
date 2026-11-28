@@ -123,16 +123,6 @@ abbrev Component.button
   : Component Γ α :=
   { LocalState := Option PendingCall, node := .button caption action }
 
-abbrev Component.tabBar
-  {Γ : Context}
-  {α : Type}
-  {n : Nat}
-  (label : Computation Γ α String)
-  (active : Var Γ (Fin n))
-  (tabs : Computation Γ α (Vector String n))
-  : Component Γ α :=
-  { LocalState := Unit, node := .tabBar label active tabs }
-
 abbrev Component.withAvailability
   {Γ : Context}
   {α β : Type}
@@ -220,7 +210,8 @@ abbrev Component.select
   (selected : β → Key)
   : Component Γ α :=
   { LocalState := Unit
-    node := .select (.path path) label options selected (.const OptionAvailability.always) }
+    node := .select (.path path) label options selected (.const OptionAvailability.always)
+      .plain }
 
 abbrev Component.stateSelect
   {Γ : Context}
@@ -233,7 +224,7 @@ abbrev Component.stateSelect
   (selected : β → Key)
   : Component Γ α :=
   { LocalState := Unit
-    node := .select (.var var) label options selected (.const OptionAvailability.always) }
+    node := .select (.var var) label options selected (.const OptionAvailability.always) .plain }
 
 abbrev Component.selectWithAvailability
   {Γ : Context}
@@ -246,7 +237,7 @@ abbrev Component.selectWithAvailability
   (selected : β → Key)
   (availability : Computation Γ α (SelectOption Key β → OptionAvailability))
   : Component Γ α :=
-  { LocalState := Unit, node := .select (.path path) label options selected availability }
+  { LocalState := Unit, node := .select (.path path) label options selected availability .plain }
 
 abbrev Component.lookup
   {Γ : Context}
@@ -401,8 +392,8 @@ abbrev Presentation.bind
   : Presentation Δ Γ α γ views :=
   { LocalState := Binding β body.LocalState, node := .bind initial body.node }
 
-/-- Binds the active tab and owns its strip; `body` reads the tab as `.there .here` and places the
-strip as `ViewRef.here`. -/
+/-- Binds the active tab and owns its strip, a choice drawn as tabs; `body` reads the tab as
+`.there .here` and places the strip as `ViewRef.here`. -/
 abbrev Presentation.tabs
   {Δ : ViewContext}
   {n : Nat}
@@ -412,7 +403,12 @@ abbrev Presentation.tabs
   (labels : Computation (⟨.writable, Fin (n + 1)⟩ :: Γ) α (Vector String (n + 1)))
   (body : Presentation (0 :: Δ) (⟨.readOnly, Unit⟩ :: ⟨.writable, Fin (n + 1)⟩ :: Γ) α β)
   : Presentation Δ Γ α β :=
-  .bind 0 (.own (.tabBar label .here labels) body)
+  .bind 0 <|
+    .own
+      { LocalState := Unit
+        node := .select (.var .here) label (SelectOptions.tabs <$> labels) id
+          (.const OptionAvailability.always) .tabs }
+      body
 
 abbrev Component.present
   {Γ : Context}
@@ -457,7 +453,7 @@ abbrev Layout.grouped
   (label : Computation Γ α String)
   (placed : List (ViewRef Δ 0))
   : Computation Γ α (Layout Δ) :=
-  (fun label => .group (some label) (placed.map Layout.place)) <$> label
+  (fun label => .group (some label) .plain (placed.map Layout.place)) <$> label
 
 /-- Owns `children` after the presentations in `placed`, then lays out all of them with `render`
 applied to `arrangement`. -/
@@ -508,8 +504,8 @@ def PresentationNode.group
   match cells with
   | .layout output arrangement =>
     .layout output
-      ((fun label layouts => #v[.group (some label) layouts.toList]) <$> label.rename rename <*>
-        arrangement)
+      ((fun label layouts => #v[.group (some label) .plain layouts.toList]) <$>
+        label.rename rename <*> arrangement)
   | .own component body => .own component (body.group (fun ref => .there (rename ref)) label)
   | .bind initial body => .bind initial (body.group (fun ref => .there (rename ref)) label)
 
@@ -574,7 +570,7 @@ abbrev Component.observe
     .own producer <|
       .own body <|
         .layout { inputs := inputs[.ui .here], run := id }
-          (.const (.group none [.place (.there .here), .place .here]))
+          (.const (.group none .plain [.place (.there .here), .place .here]))
 
 /-- A status marker for the reports at `path`. -/
 abbrev Component.statusMarkerAt
@@ -645,7 +641,8 @@ abbrev Component.list
       (.own (body.rename Renaming.row) <|
         .own (.button "Remove" (.set (.there Ref.rowRemoved) (.const true))) <|
           .layout { inputs := inputs[.ui (Ref.there Ref.here)], run := id }
-            ((fun label => .group (some label) [.place (.there .here), .place .here]) <$> rowLabel))
+            ((fun label => .group (some label) .plain [.place (.there .here), .place .here]) <$>
+              rowLabel))
       .list
 
 abbrev Component.table
@@ -692,15 +689,40 @@ abbrev Component.labeled
       .layout { inputs := inputs[.ui .here], run := id }
         (Layout.grouped (label.rename Renaming.shift) [.here])
 
-def Component.group
+def Component.arranged
   {Γ : Context}
   {α : Type}
+  (hint : GroupHint)
   (label : Computation Γ α String)
   (children : List (Component Γ α))
   : Component Γ α :=
   .present <|
     Presentation.ownAll (fun ref => ref) label
-      (fun label placed => .group (some label) (placed.map .place)) [] children
+      (fun label placed => .group (some label) hint (placed.map .place)) [] children
+
+abbrev Component.group
+  {Γ : Context}
+  {α : Type}
+  (label : Computation Γ α String)
+  (children : List (Component Γ α))
+  : Component Γ α :=
+  .arranged .plain label children
+
+abbrev Component.titled
+  {Γ : Context}
+  {α : Type}
+  (label : Computation Γ α String)
+  (children : List (Component Γ α))
+  : Component Γ α :=
+  .arranged .titled label children
+
+abbrev Component.columns
+  {Γ : Context}
+  {α : Type}
+  (label : Computation Γ α String)
+  (children : List (Component Γ α))
+  : Component Γ α :=
+  .arranged .columns label children
 
 def Component.choice
   {Γ : Context}
@@ -727,11 +749,11 @@ def Component.choice
     .own (.select path label (.const options) Constructors.tag) <|
       Presentation.ownAll Renaming.shift { inputs := inputs[path], run := Constructors.tag }
         (fun tag placed => match placed with
-          | [] => .group none []
+          | [] => .group none .plain []
           | selector :: bodies =>
             match (bodies.zip branches).find? (Constructors.tagOf ·.2.constructor == tag) with
             | none => .place selector
-            | some (body, _) => .group none [.place selector, .place body])
+            | some (body, _) => .group none .plain [.place selector, .place body])
         [.here] bodies
 
 /-- A choice between no value, labelled `absent`, and a value edited by `body`. -/

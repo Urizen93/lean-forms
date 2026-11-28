@@ -23,13 +23,13 @@ def form : Component [] Person.Raw (List Issue) := named%
           .button "Go to address problem"
             (.set ref[active] (.const 1) ++
               .visit ((fun issues => issues.head?.bind (·.destination?)) <$> address))];
-    own% person := .group "Person" [
+    own% person := .columns "Person" [
       .field path[Person.Field.name] "Name" .text,
       .field path[Person.Field.age] "Age" .natural];
     own% street := .field path[Person.Field.address, Address.Field.street] "Street" .text;
     .layout { inputs := inputs[ref[issues]], run := id }
       { inputs := inputs[ref[active]]
-        run := fun tab => .group (some "Navigable person") [
+        run := fun tab => .group (some "Navigable person") .titled [
           .place view[problems],
           .place view[sections],
           .place (if tab.val == 0 then view[person] else view[street])] }

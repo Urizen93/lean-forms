@@ -172,16 +172,6 @@ structure Button where
   onClick : Action
   deriving ToJson, FromJson, BEq, Repr
 
-/-- Shows which tab is `active`; `onChange` receives the chosen tab's index as decimal text. -/
-structure TabBar where
-  name : String
-  label : String
-  active : Nat
-  labels : List String
-  disabled : Bool
-  onChange : Action
-  deriving ToJson, FromJson, BEq, Repr
-
 /-- `onChange` receives `{ "hostWidget": output }`. -/
 structure HostWidget where
   name : String
@@ -193,10 +183,17 @@ structure HostWidget where
   onChange : Action
   deriving ToJson, FromJson, BEq
 
+inductive GroupHint where
+  | plain
+  | titled
+  | columns
+  deriving ToJson, FromJson, BEq, Repr
+
 mutual
 /-- Children grouped under an optional legend; `errors` are about the group as a whole. -/
 structure Group where
   label : Option String
+  hint : GroupHint
   children : List Component
   errors : List String
   /-- The item id of a list row; React keeps the row's state when siblings move. -/
@@ -231,7 +228,8 @@ inductive Component where
   | lookup : Lookup → Component
   | output : Output → Component
   | button : Button → Component
-  | tabBar : TabBar → Component
+  /-- A choice drawn as tabs. -/
+  | tabBar : Choice → Component
   | hostWidget : HostWidget → Component
   | group : Group → Component
   | table : Table → Component

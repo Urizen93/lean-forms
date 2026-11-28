@@ -23,7 +23,7 @@ private def control (state : ModelForm.State form) (label : String) : Option Dis
 mutual
 private def computed (label : String) : Display.View → List String
   | .computed name value => if name == label then [value] else []
-  | .stack _ children => computedAll label children
+  | .stack (children := children) .. => computedAll label children
   | .list (children := children) .. => computedAll label children
   | .table (footer := footer) .. => computed label footer
   | .keyed _ body => computed label body
@@ -46,27 +46,24 @@ private def apply
     (ModelForm.execute (model := Shipment) form state (.apply control.key (some argument)))
 
 private def chosen : Display.Editor → Option String
-  | .choice shown _ => some shown
+  | .choice shown .. => some shown
   | .field ..
   | .lookup ..
   | .action
-  | .tabs ..
   | .hostWidget .. => none
 
 private def choiceOptions : Display.Editor → List Display.SelectableOption
-  | .choice _ options => options
+  | .choice (options := options) .. => options
   | .field ..
   | .lookup ..
   | .action
-  | .tabs ..
   | .hostWidget .. => []
 
 private def isState : ControlKey → Bool
   | .state .. => true
   | .edit _
   | .select _
-  | .press ..
-  | .tab .. => false
+  | .press .. => false
 
 structure Label where
   recipient : String

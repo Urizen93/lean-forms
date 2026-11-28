@@ -47,7 +47,6 @@ private def search? (state : State) (label : String) : IO (Option Display.Search
   | .field ..
   | .choice ..
   | .action
-  | .tabs ..
   | .hostWidget .. => throw (IO.userError s!"FAIL {label} is no lookup")
 
 private def picked? (state : State) (label : String) : IO (Option Display.ChoiceOption) := do
@@ -56,7 +55,6 @@ private def picked? (state : State) (label : String) : IO (Option Display.Choice
   | .field ..
   | .choice ..
   | .action
-  | .tabs ..
   | .hostWidget .. => throw (IO.userError s!"FAIL {label} is no lookup")
 
 private def lookupOf (json : Json) : Option LookupInput :=

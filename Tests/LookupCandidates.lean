@@ -47,7 +47,6 @@ private def searchOpen (state : State) : Bool :=
     | .field ..
     | .choice ..
     | .action
-    | .tabs ..
     | .hostWidget .. => false
 
 private def settle (state : State) : IO State :=
@@ -103,7 +102,6 @@ def run : IO Unit := do
     | .field ..
     | .choice ..
     | .action
-    | .tabs ..
     | .hostWidget .. => throw (IO.userError "FAIL missing candidate options")
   check "CandidateDisabledReasonProjected"
     (options.map (·.disabledReason) ==

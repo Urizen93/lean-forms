@@ -18,7 +18,7 @@ theorem View.dedupeFrom_spec
     by_cases h : c.key ∈ seen
     · simp [View.dedupeFrom, h, View.controls, nodup]
     · simp [View.dedupeFrom, h, View.controls, nodup]
-  | .stack label children =>
+  | .stack label hint children =>
     have := View.dedupeAll_spec seen children nodup
     simpa [View.dedupeFrom, View.controls] using this
   | .list label children messages =>

@@ -20,19 +20,20 @@ private def control
   { key, target := {}, label, disabled := false, location := [], input, messages }
 
 def view : Display.View :=
-  .stack (some "Person") [
+  .stack (some "Person") .titled [
     .control (control (.edit [.field "name"]) "Name"
       (.field (.text .plain "Ada" .onLeave) (.linked { page := 1, cellIds := [3, 4], text := "Ada" } false))
       (messages := [{ kind := .error, text := "Enter your name." }])),
     .control (control (.edit [.field "age"]) "Age" (.field (.text .natural "36" .onLeave) .unsupported)),
     .hidden,
-    .stack (some "") [.control (control (.edit [.field "delivery"]) "Delivery"
+    .stack (some "") .plain [.control (control (.edit [.field "delivery"]) "Delivery"
       (.field (.checkbox true) .missing))],
     .computed "Summary" "Ada, 36"]
 
 def expected : FormsReact.Component :=
   .group {
     label := some "Person"
+    hint := .titled
     children := [
       .textField {
         name := "[\"edit\",\"name\"]"
@@ -56,6 +57,7 @@ def expected : FormsReact.Component :=
         onCommit := .apply "[\"edit\",\"age\"]" },
       .group {
         label := none
+        hint := .plain
         children := [
           .checkbox {
             name := "[\"edit\",\"delivery\"]"

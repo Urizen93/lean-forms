@@ -307,7 +307,7 @@ def renderLayout
   (views : {holes : Nat} → ViewRef Δ holes → Hollow holes)
   : Layout Δ → Display.View
   | .fill view contents => views view (renderFills views contents)
-  | .group label children => .stack label (renderAll views children)
+  | .group label hint children => .stack label hint (renderAll views children)
 
 def renderAll
   {Δ : ViewContext}
@@ -467,28 +467,6 @@ def evaluateNode
         | _ :: _, .input ..
         | _ :: _, .react
         | _ :: _, .resume .. => absent }
-  | .tabBar (n := n) label active tabs =>
-    { output := ()
-      locals := ()
-      view := fun _ => .control {
-        key := .tab target.indices location
-        target, location, disabled
-        label := label.eval value env
-        input := .tabs (active.get env).val (tabs.eval value env).toList
-        messages := [] }
-      requests := []
-      pending := []
-      apply := fun route trigger => match route with
-        | [] => do
-          if disabled then throw (.invalid .disabled)
-          let some (.text chosen) ← trigger.argument | throw (.decode (.clientBug (.wrongArgument "text")))
-          let some index := chosen.toNat? | throw (.decode (.clientBug .unknownOption))
-          if h : index < n then
-            return {
-              value, state := active.set ⟨index, h⟩ env
-              locals := (), invalidations := [], call := none }
-          throw (.decode (.clientBug .unknownOption))
-        | _ => absent }
   | .withAvailability availability body =>
     let availability := availability.eval value env
     let body := evaluateNode body value env ambient locals target location
@@ -547,7 +525,7 @@ def evaluateNode
         | (_ + 1) :: _, .input ..
         | (_ + 1) :: _, .react
         | (_ + 1) :: _, .resume .. => absent }
-  | .select (decidableEq := _) (key := _) written label options selected availability =>
+  | .select (decidableEq := _) (key := _) written label options selected availability hint =>
     let options := options.eval value env
     let availability := availability.eval value env
     let selected := selected (written.get value env)
@@ -559,7 +537,7 @@ def evaluateNode
         label := option.label
         disabledReason := match availability option with
           | .enabled => none
-          | .disabled reason => some reason }))
+          | .disabled reason => some reason }) hint)
     let control := { control with
       messages := control.messages ++
         (control.input.disabledChoice.map ({ kind := .error, text := · })).toList }

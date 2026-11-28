@@ -364,8 +364,7 @@ def keepRejected
     { state with
       stateDrafts := { control := key, message := { kind := .error, text := message } } ::
         state.stateDrafts.filter (·.control != key) }
-  | .press ..
-  | .tab .. => state
+  | .press .. => state
 
 def disabledChoices (view : Display.View) : List Model.Diagnostic :=
   view.controls.filterMap fun control => control.input.disabledChoice.map fun message =>

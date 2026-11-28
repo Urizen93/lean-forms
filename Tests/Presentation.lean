@@ -68,7 +68,7 @@ private def tab
 mutual
 private def texts (label : String) : Display.View → List String
   | .computed name value => if name == label then [value] else []
-  | .stack _ children => textsAll label children
+  | .stack (children := children) .. => textsAll label children
   | .list (children := children) .. => textsAll label children
   | .table (rows := rows) (footer := footer) .. => textsRows label rows ++ texts label footer
   | .keyed _ body => texts label body
@@ -88,7 +88,7 @@ end
 private partial def order : Display.View → List String
   | .computed name _ => [name]
   | .table label .. => [label]
-  | .stack _ children => children.flatMap order
+  | .stack (children := children) .. => children.flatMap order
   | .list (children := children) .. => children.flatMap order
   | .keyed _ body => order body
   | .control _ => []
@@ -104,7 +104,8 @@ def request : HttpRequest := { method := .get, url := "/hidden-value", body := n
       (fun status => .output (.const (match status with
         | .ready value => value
         | _ => 0)))) <|
-      .layout { inputs := inputs[.ui (Ref.here : InputRef _ Nat)], run := id } (.const (.group none []))
+      .layout { inputs := inputs[.ui (Ref.here : InputRef _ Nat)], run := id }
+        (.const (.group none .plain []))
 
 def run : IO Unit := do
   let initial := Collection.numbered ["same", "same", "other"]
@@ -125,9 +126,9 @@ def run : IO Unit := do
   check "PresentationReorderedActionsReachTheirOwner"
     (edited.output == "Revised" && texts "Cell description" edited.view == ["same", "Revised", "other"])
 
-  let regroupedForm := tableSummary (.group (some "New grouping") [
-    .group (some "Summary") [.place .here],
-    .group (some "Editor") [.place (.there .here)]])
+  let regroupedForm := tableSummary (.group (some "New grouping") .plain [
+    .group (some "Summary") .plain [.place .here],
+    .group (some "Editor") .plain [.place (.there .here)]])
   let regrouped := regroupedForm.evaluate edited.value Env.nil {} edited.locals
   check "PresentationRegroupingKeepsOwnershipRoutes"
     ((← control regrouped "Toggle selection" 1) == tableLast)
@@ -139,7 +140,7 @@ def run : IO Unit := do
   check "PresentationUnplacedOwnersStillProduceFreshOutputs"
     (refreshed.output == "Fresh" && texts "Selected descriptions" refreshed.view == ["Fresh"])
   let duplicate : Layout [0, 0] :=
-    .group none [.place (.there .here), .place (.there .here), .place .here]
+    .group none .plain [.place (.there .here), .place (.there .here), .place .here]
   let duplicated := (tableSummary duplicate).evaluate edited.value Env.nil {} edited.locals
   check "PresentationDuplicatePlacementKeepsOneEditableControl"
     (duplicated.view.controls.length == edited.view.controls.length)
@@ -175,8 +176,16 @@ def run : IO Unit := do
   check "PresentationOtherTabRetainsItsOwnPrivateState"
     (texts "Private count" tabs.view == ["2"])
   let bar ← control tabs "Panes"
-  check "TabBarShowsTheActiveTab" (bar.input == .tabs 1 ["First pane", "Second pane"])
+  check "TabBarShowsTheActiveTab"
+    (bar.input == .choice "1" [
+      { value := "0", label := "First pane", disabledReason := none },
+      { value := "1", label := "Second pane", disabledReason := none }] .tabs)
   check "TabBarRejectsMissingTabs" (!((tabs.applyKey bar.key (some (.text "2")) 0).run' supply).toBool)
+  let tabLabels {n : Nat} (labels : Vector String n) :=
+    (SelectOptions.tabs labels).options.map SelectOption.label
+  check "TabLabelsCountRepeats"
+    (tabLabels #v["a", "a", "b", "b", "c"] == ["a (1)", "a (2)", "b (1)", "b (2)", "c"])
+  check "TabLabelsNumberedWhenCountsClash" (tabLabels #v["a", "a", "a (1)"] == ["1", "2", "3"])
   check "TabBarKeyRoundTrips"
     (match ControlKeyProtocol.fromString (ControlKeyProtocol.toString bar.key) with
       | .ok key => key == bar.key

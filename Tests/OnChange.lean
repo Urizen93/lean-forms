@@ -31,11 +31,10 @@ private def apply (state : State) (label : String) (argument : Input) : IO State
 
 private def choose (state : State) (option : String) : IO State := do
   let options := match (← control state "Currency").input with
-    | .choice _ options => options
+    | .choice (options := options) .. => options
     | .field ..
     | .lookup ..
     | .action
-    | .tabs ..
     | .hostWidget .. => []
   let some chosen := options.find? (·.label == option)
     | throw (IO.userError s!"FAIL no option {option}")

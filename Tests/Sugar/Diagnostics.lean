@@ -162,7 +162,7 @@ example : Component [] Nat := observe% x := .computed "X" "0"; .computed "X" "0"
 
 /-- error: present% is only valid inside named% -/
 #guard_msgs in
-example : Component [] Nat := present% .arrange (.const (.group none []))
+example : Component [] Nat := present% .arrange (.const (.group none .plain []))
 
 /-- error: tabs% is only valid inside named% -/
 #guard_msgs in
@@ -189,7 +189,7 @@ example : Component [] Nat := named%
 example : Component [] Nat := named%
   present%
     observe% x := .computed "X" "0";
-    .arrange (.const (.group none []))
+    .arrange (.const (.group none .plain []))
 
 /-- error: Use the named% binding syntax here -/
 #guard_msgs in
@@ -197,12 +197,12 @@ example : Component [] Nat := named% Component.bind (0 : Nat) (.computed "X" "0"
 
 /-- error: Use present% for presentations inside named% -/
 #guard_msgs in
-example : Component [] Nat := named% .present (.arrange (.const (.group none [])))
+example : Component [] Nat := named% .present (.arrange (.const (.group none .plain [])))
 
 /-- error: Use the named% binding syntax here -/
 #guard_msgs in
 example : Component [] Nat := named%
-  present% Presentation.tabs "Tabs" #v["One"] (.arrange (.const (.group none [])))
+  present% Presentation.tabs "Tabs" #v["One"] (.arrange (.const (.group none .plain [])))
 
 /--
 @ +5:31...37
@@ -227,7 +227,7 @@ example : Component [] (Collection Nat) (List Unit) := named%
 
 /-- error: presentation% is only valid inside named% -/
 #guard_msgs in
-example : Presentation [] [] Nat := presentation% .arrange (.const (.group none []))
+example : Presentation [] [] Nat := presentation% .arrange (.const (.group none .plain []))
 
 /-- error: Unknown view 'child' in this scope -/
 #guard_msgs in
@@ -258,7 +258,7 @@ example : Component [] Nat Nat := named%
 example : Component [] Nat := named%
   present%
     own% child := .output (.const (0 : Nat));
-    .arrange (.const (.group none []))
+    .arrange (.const (.group none .plain []))
 
 /--
 warning: Unused binding 'active'; use '_' to ignore it
@@ -269,7 +269,7 @@ warning: Unused binding 'bar'; use '_' to ignore it
 example : Component [] Nat := named%
   present%
     tabs% active, bar := "Tabs", #v["One"];
-    .arrange (.const (.group none []))
+    .arrange (.const (.group none .plain []))
 
 /--
 warning: Unused binding 'current'; use '_' to ignore it

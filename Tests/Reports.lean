@@ -137,7 +137,7 @@ private def label : String := "Expense Payment Method"
 
 private partial def markersOf : Display.View → List (List ReportMessage)
   | .marker reports => [reports]
-  | .stack _ children => children.flatMap markersOf
+  | .stack (children := children) .. => children.flatMap markersOf
   | .list (children := children) .. => children.flatMap markersOf
   | .table (rows := rows) (footer := footer) .. =>
     rows.flatMap (·.cells.flatMap markersOf) ++ markersOf footer
