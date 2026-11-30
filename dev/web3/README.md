@@ -1,14 +1,17 @@
-Build the assets from the lean-forms repository root:
+Runs the `business-partner` lookup inside the web3 app against a real backend.
 
-    lake build && make -f wasm/makefile && node dev/web3/build.mjs
+From the lean-forms repository (or any worktree of it):
 
-In the sibling docuclerk-app-blp checkout, use the branch with
-`src/dev/lean-forms-auth.ts`. Configure the app's normal authentication and
-backend environment and set `VITE_BUNDLED_DEV=disabled`. Then run:
+    make -f dev/web3/makefile
 
-    docker compose -f docker-compose.yaml -f ../lean-forms/dev/web3/compose.yaml up local-development --attach-dependencies --build
+This builds Lean, the Wasm runtime and the page, then starts the app's
+`local-development` service with the page mounted under `/__lean_forms__/`.
 
-For a lean-forms worktree elsewhere, use its compose.yaml path and set
-`LEAN_FORMS_DIST` to the absolute path of its generated dev/web3/dist directory.
-Sign in at http://localhost:5173 and open
-`/__lean_forms__/index.html?organization=<organization-id>`.
+The app checkout is the sibling `docuclerk-app-blp`, or `WEB3_APP_DIR`. It needs
+`src/dev/lean-forms-auth.ts` and a `.env` with the target environment
+(`VITE_LOCAL_API_TARGET`, `VITE_LOCAL_UNBOUND_TARGET`, `VITE_AUTHORITY`,
+`VITE_CLIENT_ID`, `VITE_PROJECT_ID`).
+
+Sign in at http://localhost:5173, then open
+`http://localhost:5173/__lean_forms__/index.html?organization=<organization-id>`
+and enter a document ID from that organization.

@@ -59,6 +59,9 @@ jobs:
       - name: Compiled forms
         run: node --test web/compiled.test.mjs
 
+      - name: Web3 adapter
+        run: node --test dev/web3/adapter.test.mjs
+
       - name: HTTP server
         run: python3 tools/test_web.py
 

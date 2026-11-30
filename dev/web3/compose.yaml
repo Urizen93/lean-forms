@@ -1,5 +1,7 @@
 services:
   local-development:
+    environment:
+      - VITE_BUNDLED_DEV=disabled
     volumes:
       - type: bind
         source: ${LEAN_FORMS_DIST:-../lean-forms/dev/web3/dist}
