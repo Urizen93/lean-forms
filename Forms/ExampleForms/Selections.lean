@@ -24,12 +24,22 @@ structure Preferences where
   channels : { items : List Channel // items.Nodup }
   deriving FormModel
 
+def Preferences.reachable (priority : Priority.Raw) (channel : Channel.Raw) : OptionAvailability :=
+  match priority with
+  | .low
+  | .normal => .enabled
+  | .high => match channel with
+    | .post => .disabled "Post is too slow for high priority."
+    | .email
+    | .phone => .enabled
+
 def Preferences.form : Component [] Preferences.Raw :=
   .group "Preferences" [
     .enum path[Preferences.Field.priority] "Priority"
       [⟨.low, "Low"⟩, ⟨.normal, "Normal"⟩, ⟨.high, "High"⟩],
-    .enumSet path[Preferences.Field.channels] "Channels"
-      [⟨.email, "Email"⟩, ⟨.phone, "Phone"⟩, ⟨.post, "Post"⟩]]
+    .enumSetWithAvailability path[Preferences.Field.channels] "Channels"
+      [⟨.email, "Email"⟩, ⟨.phone, "Phone"⟩, ⟨.post, "Post"⟩]
+      { inputs := inputs[path[Preferences.Field.priority]], run := Preferences.reachable }]
 
 def Preferences.initial : Preferences.Raw := ⟨.normal, ⟨[.email], by decide⟩⟩
 

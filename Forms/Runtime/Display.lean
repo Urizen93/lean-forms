@@ -20,11 +20,6 @@ structure Target where
 def Target.child (target : Target) (index : Nat) : Target :=
   ⟨target.indices ++ [index]⟩
 
-structure ChoiceOption where
-  value : String
-  label : String
-  deriving DecidableEq
-
 structure SelectableOption where
   value : String
   label : String
@@ -47,14 +42,14 @@ inductive Commit where
 inductive Value where
   | text (kind : Model.TextKind) (value : String) (commit : Commit)
   | checkbox (value : Bool)
-  /-- Its argument is the picked options' values. -/
-  | choices (selected : List String) (options : List ChoiceOption)
   deriving DecidableEq
 
 inductive Editor where
   | field (value : Value) (evidence : Evidence)
   /-- `selected` is the active option's `value`, or empty when no option matches. -/
   | choice (selected : String) (options : List SelectableOption) (hint : Model.ChoiceHint)
+  /-- `selected` are the checked options' `value`s; its argument is the new list. -/
+  | choices (selected : List String) (options : List SelectableOption)
   /-- A button; its argument is ignored. -/
   | action
   | hostWidget (contract : String) (input : Lean.Json)
@@ -62,6 +57,9 @@ inductive Editor where
 
 def Editor.disabledChoice : Editor → Option String
   | .choice selected options _ => (options.find? (·.value == selected)).bind (·.disabledReason)
+  | .choices selected options =>
+    (options.find? fun option => selected.contains option.value && option.disabledReason.isSome)
+      |>.bind (·.disabledReason)
   | .field ..
   | .action
   | .hostWidget .. => none
@@ -71,6 +69,7 @@ def Editor.retiresRejection (before now : Editor) : Bool :=
   | .hostWidget .. => before != now
   | .field ..
   | .choice ..
+  | .choices ..
   | .action => false
 
 structure ControlOf (Input : Type) where
@@ -241,8 +240,8 @@ def Control.editable (control : Control) : Bool :=
   !control.disabled && match control.input with
     | .field (.text ..) _ => true
     | .field (.checkbox _) _ => true
-    | .field (.choices ..) _ => true
     | .choice .. => true
+    | .choices .. => true
     | .action => false
     | .hostWidget .. => true
 
@@ -251,8 +250,8 @@ def Control.acceptsDrafts (control : Control) : Bool :=
   !control.disabled && control.key.edits.isSome && match control.input with
     | .field (.text ..) _ => true
     | .field (.checkbox _) _ => false
-    | .field (.choices ..) _ => false
     | .choice .. => false
+    | .choices .. => false
     | .action => false
     | .hostWidget .. => true
 

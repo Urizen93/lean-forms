@@ -152,14 +152,14 @@ def Display.Control.toReact (pending : Bool) (c : Control) : FormsReact.Componen
     match hint with
     | .plain => .choice choice
     | .tabs => .tabBar choice
-  | .field (.choices values options) evidence => .choices {
+  | .choices values options => .choices {
       name
       label := c.label
       values
-      options := options.map fun option => { value := option.value, label := option.label }
+      options := options.map fun option => {
+        value := option.value, label := option.label, disabledReason := option.disabledReason }
       disabled
       errors := Model.Message.errors c.messages
-      evidence := evidence.toReact
       onChange := .apply name }
   | .action => .button { label := c.label, variant := .secondary, disabled, onClick := .press name }
   | .hostWidget contract input => .hostWidget {

@@ -241,9 +241,8 @@ export function Choice(
 }
 
 export function Choices(
-    { name, label, values, options, disabled, errors, evidence, onChange }: FormsReact.Choices) {
+    { name, label, values, options, disabled, errors, onChange }: FormsReact.Choices) {
   const form = useLeanForm();
-  const { tracking, status } = useEvidence(name, evidence, disabled, onChange);
   const feedback = useId();
   const toggle = (value: string, checked: boolean) => form.run(onChange,
     options.map(option => option.value)
@@ -251,14 +250,20 @@ export function Choices(
   return (
     <fieldset ref={element => form.registerTarget(name,
       element?.querySelector<HTMLInputElement>('input:checked') ?? element?.querySelector('input') ?? null)}
-      className="choice" {...described(errors, feedback)} {...tracking}>
+      className="choice" {...described(errors, feedback)}>
       <legend>{label}</legend>
-      {options.map(option =>
-        <label key={option.value}><input type="checkbox" value={option.value}
-          checked={values.includes(option.value)} disabled={disabled}
-          onChange={event => toggle(option.value, event.target.checked)} />{option.label}</label>)}
+      {options.map((option, index) => {
+        const checked = values.includes(option.value);
+        const reason = option.disabledReason === null ? undefined : `${feedback}-${index}`;
+        return <label key={option.value}><input type="checkbox" value={option.value}
+          checked={checked} disabled={disabled || (reason !== undefined && !checked)}
+          aria-describedby={reason}
+          onChange={event => toggle(option.value, event.target.checked)} />{option.label}
+          {reason !== undefined &&
+            <span id={reason} className="choice-disabled-reason">{option.disabledReason}</span>}
+        </label>;
+      })}
       <Feedback id={feedback} errors={errors} />
-      {status}
     </fieldset>
   );
 }

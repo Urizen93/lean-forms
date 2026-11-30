@@ -48,12 +48,14 @@ private def apply
 
 private def chosen : Display.Editor → Option String
   | .choice shown .. => some shown
+  | .choices ..
   | .field ..
   | .action
   | .hostWidget .. => none
 
 private def choiceOptions : Display.Editor → List Display.SelectableOption
   | .choice (options := options) .. => options
+  | .choices ..
   | .field ..
   | .action
   | .hostWidget .. => []

@@ -18,11 +18,6 @@ namespace Forms.Model
 inductive Editor : Type → Type 1 where
   | formatted {α : Type} (format : Format α) : Editor α
   | checkbox : Editor Bool
-  | choices {β Key : Type}
-      [key : Forms.Model.Key Key]
-      (options : SelectOptions Key β)
-      (selected : β → Key)
-      : Editor (List β)
   | refine {α β : Type}
       (editor : Editor α)
       (print : β → α)
@@ -137,9 +132,8 @@ inductive ComponentNode : (Γ : Context) → (model state output : Type) → (ho
       (react : (old new : α) → Action Γ α)
       (body : ComponentNode Γ α state β holes)
       : ComponentNode Γ α (ReactionState α state) β holes
-  /-- A choice among `options` for the value at `target`.
-  The option with key `selected value` is marked selected, if there is one.
-  Choosing a different option sets the value to its `start`; `availability` can refuse it. -/
+  /-- A choice among `options` for the value at `target`, which marks the option it keys.
+  Choosing a different option sets the value to its `start`, unless the option is disabled. -/
   | select {Γ : Context}
       {α β Key : Type}
       [decidableEq : DecidableEq Key]
@@ -147,9 +141,17 @@ inductive ComponentNode : (Γ : Context) → (model state output : Type) → (ho
       (target : Target Γ α β)
       (label : Computation Γ α String)
       (options : Computation Γ α (SelectOptions Key β))
-      (selected : β → Key)
-      (availability : Computation Γ α (SelectOption Key β → OptionAvailability))
       (hint : ChoiceHint)
+      : ComponentNode Γ α Unit Unit 0
+  /-- Any of `options`, written as their `start`s in the options' order; the values at `target`
+  check the options they key. A disabled option can stay checked but not become checked. -/
+  | choices {Γ : Context}
+      {α β Key : Type}
+      [decidableEq : DecidableEq Key]
+      [key : Forms.Model.Key Key]
+      (target : Target Γ α { items : List β // items.Nodup })
+      (label : Computation Γ α String)
+      (options : Computation Γ α (SelectOptions Key β))
       : ComponentNode Γ α Unit Unit 0
   | output {Γ : Context}
       {α β : Type}
@@ -248,8 +250,6 @@ inductive PresentationNode
       (target : Target Γ α β)
       (label : Computation Γ α String)
       (options : Computation Γ α (SelectOptions Key β))
-      (selected : β → Key)
-      (availability : Computation Γ α (SelectOption Key β → OptionAvailability))
       (body : PresentationNode (.control .choice :: Δ) Γ α bodyState γ views)
       : PresentationNode Δ Γ α bodyState γ views
   | bind {Δ : ViewContext}

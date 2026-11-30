@@ -88,6 +88,7 @@ private def lookupRefresh : IO Unit := do
   let some choice := initial.evaluation.view.controls.find? fun control =>
       control.label == "Business partner" && match control.input with
         | .choice .. => true
+        | .choices ..
         | .field ..
         | .action
         | .hostWidget .. => false

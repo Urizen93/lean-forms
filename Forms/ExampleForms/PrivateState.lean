@@ -38,8 +38,7 @@ def form : Component [] Shipment.Raw := named%
     .field path[Shipment.Field.recipient] "Recipient" .text,
     .field path[Shipment.Field.grams] "Weight (g)" .natural,
     .stateSelect ref[unit] "Show weight in"
-      (.const (.ofValues [⟨.grams, "Grams"⟩, ⟨.kilograms, "Kilograms"⟩] (by decide) (by decide)))
-      Constructors.tag,
+      (.const (.ofValues [⟨.grams, "Grams"⟩, ⟨.kilograms, "Kilograms"⟩] (by decide) (by decide))),
     .computed "Weight" {
       inputs := inputs[path[Shipment.Field.grams], ref[unit]], run := WeightUnit.show },
     .enum path[Shipment.Field.speed] "Speed" [⟨.standard, "Standard"⟩, ⟨.express, "Express"⟩],

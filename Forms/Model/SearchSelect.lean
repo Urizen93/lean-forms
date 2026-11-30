@@ -78,16 +78,18 @@ def SearchChoices.options
   (choices : SearchChoices Key)
   : SelectOptions (Option LookupKey) (Option (Reference Key)) :=
   let option (label : Reference Key → String) (reference : Reference Key) :
-      SelectOption (Option LookupKey) (Option (Reference Key)) :=
-    { key := some reference.wireKey, label := label reference, start := some reference }
+      SelectOption (Option (Reference Key)) :=
+    { label := label reference, start := some reference, available := .enabled }
   have keys_nodup (label : Reference Key → String) :
-      ((choices.references.map (option label)).map SelectOption.key).Nodup := by
-    simpa [Function.comp_def] using choices.keys_nodup.map (Option.some_injective _)
+      ((choices.references.map (option label)).map (Option.map Reference.wireKey ·.start)).Nodup :=
+    by simpa [option, Function.comp_def] using choices.keys_nodup.map (Option.some_injective _)
   if labels_nodup : ((choices.references.map (option choices.label)).map SelectOption.label).Nodup
-  then { options := choices.references.map (option choices.label)
+  then { keyOf := Option.map Reference.wireKey
+         options := choices.references.map (option choices.label)
          keys_nodup := keys_nodup choices.label
          labels_nodup }
-  else { options := choices.references.map (option (·.wireKey.value))
+  else { keyOf := Option.map Reference.wireKey
+         options := choices.references.map (option (·.wireKey.value))
          keys_nodup := keys_nodup (·.wireKey.value)
          labels_nodup := by
            have value_injective : Function.Injective LookupKey.value := by
@@ -102,11 +104,12 @@ def SearchChoices.availability
   [ToJson Key]
   (results : LookupResults Key Details)
   (available : LookupCandidate Key Details → OptionAvailability)
-  (option : SelectOption (Option LookupKey) (Option (Reference Key)))
-  : OptionAvailability :=
-  match results.found.find? (fun candidate => decide (some candidate.wireKey = option.key)) with
-  | some candidate => available candidate
+  : Option (Reference Key) → OptionAvailability
   | none => .enabled
+  | some reference =>
+    match results.found.find? (fun candidate => decide (candidate.wireKey = reference.wireKey)) with
+    | some candidate => available candidate
+    | none => .enabled
 
 def SearchChoices.found
   {Key Details : Type}
@@ -151,11 +154,10 @@ def Component.searchSelect
           (search.rename Renaming.shift <*> { inputs := inputs[.ui .here], run := id })) <|
         .ownText (.var (.there .here)) (label.rename searched) (.whileTyping (.formatted .plain)) <|
           .ownChoice (.path path) (label.rename searched)
-            { inputs := inputs[.ui .here]
-              run := fun status => (SearchChoices.of (SearchChoices.found status)).options }
-            (Option.map Reference.wireKey)
             ((fun available status =>
-                SearchChoices.availability (SearchChoices.found status) available)
+                let found := SearchChoices.found status
+                (SearchChoices.of found).options.withAvailability
+                  (SearchChoices.availability found available))
               <$> availability.rename searched <*> status) <|
             .own (Component.computed (.const "")
                 ((fun label status => (SearchChoices.note label status).getD "")

@@ -6,15 +6,35 @@ public import Std.Data.String.ToNat
 @[expose] public section
 namespace Forms.Model
 
-structure SelectOption (Key α : Type) where
-  key : Key
+structure SelectOption (α : Type) where
   label : String
   start : α
+  available : OptionAvailability
 
+/-- An option's key is `keyOf` of its `start`, which is also how a value finds its option. -/
 structure SelectOptions (Key α : Type) where
-  options : List (SelectOption Key α)
-  keys_nodup : options.map SelectOption.key |>.Nodup := by simp <;> decide
+  keyOf : α → Key
+  options : List (SelectOption α)
+  keys_nodup : options.map (keyOf ·.start) |>.Nodup := by simp <;> decide
   labels_nodup : options.map SelectOption.label |>.Nodup := by simp <;> decide
+
+def SelectOptions.key
+  {Key α : Type}
+  (options : SelectOptions Key α)
+  (option : SelectOption α)
+  : Key :=
+  options.keyOf option.start
+
+def SelectOptions.withAvailability
+  {Key α : Type}
+  (options : SelectOptions Key α)
+  (availability : α → OptionAvailability)
+  : SelectOptions Key α where
+  keyOf := options.keyOf
+  options := options.options.map fun option =>
+    { option with available := availability option.start }
+  keys_nodup := by simpa [Function.comp_def] using options.keys_nodup
+  labels_nodup := by simpa [Function.comp_def] using options.labels_nodup
 
 instance {n : Nat} : Key (Fin n) where
   encode index := Nat.repr index.val
@@ -27,14 +47,15 @@ def SelectOptions.tab
   {n : Nat}
   (label : Fin n → String)
   (index : Fin n)
-  : SelectOption (Fin n) (Fin n) :=
-  { key := index, label := label index, start := index }
+  : SelectOption (Fin n) :=
+  { label := label index, start := index, available := .enabled }
 
 def SelectOptions.tabsLabeled
   {n : Nat}
   (label : Fin n → String)
   (labels_nodup : ((List.finRange n).map (tab label) |>.map SelectOption.label).Nodup)
   : SelectOptions (Fin n) (Fin n) where
+  keyOf := id
   options := (List.finRange n).map (tab label)
   keys_nodup := by simpa [tab, Function.comp_def] using List.nodup_finRange n
   labels_nodup
@@ -70,7 +91,7 @@ def SelectOptions.tabs
 theorem SelectOptions.tabs_keys
   {n : Nat}
   (labels : Vector String n)
-  : (SelectOptions.tabs labels).options.map SelectOption.key = List.finRange n := by
+  : (SelectOptions.tabs labels).options.map (·.start) = List.finRange n := by
   unfold SelectOptions.tabs
   split
   · simp [tabsLabeled, tab, Function.comp_def]
@@ -81,17 +102,49 @@ inductive SelectOptionError where
   | disabled (reason : String)
   deriving DecidableEq, Repr
 
+def SelectOptions.find?
+  {Key α : Type}
+  [DecidableEq Key]
+  (options : SelectOptions Key α)
+  (key : Key)
+  : Option (SelectOption α) :=
+  options.options.find? fun option => decide (options.key option = key)
+
 def SelectOptions.choose
   {Key α : Type}
   [DecidableEq Key]
   (options : SelectOptions Key α)
-  (availability : SelectOption Key α → OptionAvailability)
   (key : Key)
-  : Except SelectOptionError (SelectOption Key α) :=
-  match options.options.find? (fun option => decide (option.key = key)) with
+  : Except SelectOptionError (SelectOption α) :=
+  match options.find? key with
   | none => .error .unlisted
-  | some option => match availability option with
+  | some option => match option.available with
     | .enabled => .ok option
     | .disabled reason => .error (.disabled reason)
+
+/-- As `choose`, but a disabled option is accepted while its key is among `kept`. -/
+def SelectOptions.chooseKeeping
+  {Key α : Type}
+  [DecidableEq Key]
+  (options : SelectOptions Key α)
+  (kept : List Key)
+  (key : Key)
+  : Except SelectOptionError (SelectOption α) :=
+  match options.find? key with
+  | none => .error .unlisted
+  | some option => match option.available with
+    | .enabled => .ok option
+    | .disabled reason => if key ∈ kept then .ok option else .error (.disabled reason)
+
+/-- The `start`s of the options `keep` holds for, in the options' order. -/
+def SelectOptions.starts
+  {Key α : Type}
+  (options : SelectOptions Key α)
+  (keep : SelectOption α → Bool)
+  : { items : List α // items.Nodup } :=
+  ⟨(options.options.filter keep).map (·.start), by
+    have keyed := options.keys_nodup.sublist
+      ((List.filter_sublist (p := keep)).map fun option => options.keyOf option.start)
+    exact List.Nodup.of_map options.keyOf (by simpa [List.map_map, Function.comp_def] using keyed)⟩
 
 end Forms.Model

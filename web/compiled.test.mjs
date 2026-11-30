@@ -621,6 +621,31 @@ test('select shows disabled options with a reason and refuses them', async () =>
   } finally { model.dispose(); }
 });
 
+test('choices keep a checked option that becomes disabled and refuse checking it anew', async () => {
+  const model = await open(fixture('selections').start);
+  const key = label => model.snapshot().controls.find(c => c.label === label).key;
+  const apply = (label, argument) => model.send({ apply: { key: key(label), argument } });
+  const find = label => value => !value || typeof value !== 'object' ? [] :
+    value[label.kind]?.label === label.text ? [value[label.kind]] : Object.values(value).flatMap(find(label));
+  const channels = () => find({ kind: 'choices', text: 'Channels' })(page(model))[0];
+  const priority = text => find({ kind: 'choice', text: 'Priority' })(page(model))[0]
+    .options.find(o => o.label === text).value;
+  const option = text => channels().options.find(o => o.label === text);
+  try {
+    apply('Priority', priority('High'));
+    assert.equal(option('Post').disabledReason, 'Post is too slow for high priority.');
+    assert.match(apply('Channels', [option('Email').value, option('Post').value]).rejection,
+      /cannot be selected/);
+    apply('Priority', priority('Normal'));
+    apply('Channels', [option('Email').value, option('Post').value]);
+    apply('Priority', priority('High'));
+    assert.deepEqual(model.snapshot().submission.value.channels, ['email', 'post']);
+    assert.deepEqual(channels().errors, ['Post is too slow for high priority.']);
+    apply('Channels', [option('Email').value]);
+    assert.deepEqual(model.snapshot().submission.value.channels, ['email']);
+  } finally { model.dispose(); }
+});
+
 test('a lookup draws as one combobox that searches while typing and chooses from loaded results', async () => {
   const model = await open(fixture('delivery').start);
   const find = (value, keep) => !value || typeof value !== 'object' ? [] :

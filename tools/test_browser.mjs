@@ -224,6 +224,21 @@ try {
     window.fetch = originalFetch;
   `);
 
+  await example('selections', `
+    const option = (type, text) => [...document.querySelectorAll(\`.choice input[type=\${type}]\`)]
+      .find(input => input.parentElement.textContent.startsWith(text));
+    const post = () => option('checkbox', 'Post');
+    const reason = 'Post is too slow for high priority.';
+    post().click();
+    await wait(() => post().checked);
+    option('radio', 'High').click();
+    await wait(() => post().parentElement.textContent.includes(reason));
+    check(post().checked && !post().disabled, 'A checked disabled option must stay uncheckable');
+    post().click();
+    await wait(() => !post().checked);
+    check(post().disabled, 'An unchecked disabled option must not be checkable');
+  `);
+
   await example('order', `
     const choose = async option => {
       [...document.querySelectorAll('.choice input[type=radio]')]

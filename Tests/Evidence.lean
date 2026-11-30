@@ -31,6 +31,7 @@ private def evidence (control : Display.Control) : Display.Evidence :=
   match control.input with
   | .field _ evidence => evidence
   | .choice .. => .unsupported
+  | .choices .. => .unsupported
   | .action => .unsupported
   | .hostWidget .. => .unsupported
 

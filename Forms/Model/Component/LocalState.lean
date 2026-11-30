@@ -24,6 +24,7 @@ def ComponentNode.initialState
   | .withAvailability _ body => body.initialState
   | .onChange _ body => { pending := none, call := none, body := body.initialState }
   | .select (decidableEq := _) (key := _) .. => ()
+  | .choices (decidableEq := _) (key := _) .. => ()
   | .collection .. => {}
   | .zoom? _ body => body.initialState
   | .zoom _ body => body.initialState

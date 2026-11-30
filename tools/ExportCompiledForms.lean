@@ -19,7 +19,7 @@ private def actionArgument (input : Display.Editor) : Json :=
   | .hostWidget "swatchPicker" _ => Json.mkObj [("hostWidget", Json.mkObj [("id", "green")])]
   | .hostWidget .. => Json.null
   | .choice selected options _ => toJson ((options.find? (·.value != selected)).map (·.value) |>.getD selected)
-  | .field (.choices selected options) _ =>
+  | .choices selected options =>
     let toggled := (options.head?.map (·.value)).getD ""
     let picked (value : String) := (value == toggled) != selected.contains value
     toJson ((options.map (·.value)).filter picked)
