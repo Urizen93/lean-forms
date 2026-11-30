@@ -115,6 +115,21 @@ abbrev Component.computed
   : Component Γ α :=
   { LocalState := Unit, node := .computed label value }
 
+abbrev Component.checkAt
+  {Γ : Context}
+  {α β : Type}
+  (path : Path α β)
+  (errors : Computation Γ α (List String))
+  : Component Γ α :=
+  { LocalState := Unit, node := .check path errors }
+
+abbrev Component.check
+  {Γ : Context}
+  {α : Type}
+  (errors : Computation Γ α (List String))
+  : Component Γ α :=
+  .checkAt .self errors
+
 abbrev Component.button
   {Γ : Context}
   {α : Type}
@@ -207,11 +222,8 @@ abbrev Component.select
   (path : Path α β)
   (label : Computation Γ α String)
   (options : Computation Γ α (SelectOptions Key β))
-  (selected : β → Key)
   : Component Γ α :=
-  { LocalState := Unit
-    node := .select (.path path) label options selected (.const OptionAvailability.always)
-      .plain }
+  { LocalState := Unit, node := .select (.path path) label options .plain }
 
 abbrev Component.stateSelect
   {Γ : Context}
@@ -221,23 +233,19 @@ abbrev Component.stateSelect
   (var : Var Γ β)
   (label : Computation Γ α String)
   (options : Computation Γ α (SelectOptions Key β))
-  (selected : β → Key)
   : Component Γ α :=
-  { LocalState := Unit
-    node := .select (.var var) label options selected (.const OptionAvailability.always) .plain }
+  { LocalState := Unit, node := .select (.var var) label options .plain }
 
-abbrev Component.selectWithAvailability
+abbrev Component.choices
   {Γ : Context}
   {α β Key : Type}
   [DecidableEq Key]
   [Forms.Model.Key Key]
-  (path : Path α β)
+  (path : Path α { items : List β // items.Nodup })
   (label : Computation Γ α String)
   (options : Computation Γ α (SelectOptions Key β))
-  (selected : β → Key)
-  (availability : Computation Γ α (SelectOption Key β → OptionAvailability))
   : Component Γ α :=
-  { LocalState := Unit, node := .select (.path path) label options selected availability .plain }
+  { LocalState := Unit, node := .choices (.path path) label options }
 
 structure Labelled (β : Type) where
   value : β
@@ -250,8 +258,9 @@ def SelectOptions.ofValues
   (tags_nodup : (options.map (Constructors.tag ·.value)).Nodup)
   (labels_nodup : (options.map (·.label)).Nodup)
   : SelectOptions (Constructors.Tag β) β where
+  keyOf := Constructors.tag
   options := options.map fun option =>
-    { key := Constructors.tag option.value, label := option.label, start := option.value }
+    { label := option.label, start := option.value, available := .enabled }
   keys_nodup := by simpa [List.map_map, Function.comp_def] using tags_nodup
   labels_nodup := by simpa [List.map_map, Function.comp_def] using labels_nodup
 
@@ -265,36 +274,19 @@ def Component.enum
   (tags_nodup : (options.map (Constructors.tag ·.value)).Nodup := by decide)
   (labels_nodup : (options.map (·.label)).Nodup := by decide)
   : Component Γ α :=
-  .select path label (.const (.ofValues options tags_nodup labels_nodup)) Constructors.tag
-
-def Component.enumWithAvailability
-  {Γ : Context}
-  {α β : Type}
-  [Constructors β]
-  (path : Path α β)
-  (label : Computation Γ α String)
-  (options : List (Labelled β))
-  (availability : Computation Γ α (β → OptionAvailability))
-  (tags_nodup : (options.map (Constructors.tag ·.value)).Nodup := by decide)
-  (labels_nodup : (options.map (·.label)).Nodup := by decide)
-  : Component Γ α :=
-  .selectWithAvailability path label (.const (.ofValues options tags_nodup labels_nodup))
-    Constructors.tag ((fun available option => available option.start) <$> availability)
+  .select path label (.const (.ofValues options tags_nodup labels_nodup))
 
 def Component.enumSet
   {Γ : Context}
   {α β : Type}
   [Constructors β]
-  [DecidableEq β]
   (path : Path α { items : List β // items.Nodup })
   (label : Computation Γ α String)
   (options : List (Labelled β))
   (tags_nodup : (options.map (Constructors.tag ·.value)).Nodup := by decide)
   (labels_nodup : (options.map (·.label)).Nodup := by decide)
   : Component Γ α :=
-  .field path label <|
-    (Editor.choices (.ofValues options tags_nodup labels_nodup) Constructors.tag).subtype
-      List.Nodup "Pick each option once."
+  .choices path label (.const (.ofValues options tags_nodup labels_nodup))
 
 /-- Loads `source`; `body` builds the subtree from the data, with a note while loading or failed. -/
 def Component.loadWith
@@ -393,12 +385,9 @@ abbrev Presentation.ownChoice
   (target : Target Γ α β)
   (label : Computation Γ α String)
   (options : Computation Γ α (SelectOptions Key β))
-  (selected : β → Key)
-  (availability : Computation Γ α (SelectOption Key β → OptionAvailability))
   (body : Presentation (.control .choice :: Δ) Γ α γ views)
   : Presentation Δ Γ α γ views :=
-  { LocalState := body.LocalState
-    node := .ownChoice target label options selected availability body.node }
+  { LocalState := body.LocalState, node := .ownChoice target label options body.node }
 
 abbrev Presentation.bind
   {Δ : ViewContext}
@@ -424,8 +413,7 @@ abbrev Presentation.tabs
   .bind 0 <|
     .own
       { LocalState := Unit
-        node := .select (.var .here) label (SelectOptions.tabs <$> labels) id
-          (.const OptionAvailability.always) .tabs }
+        node := .select (.var .here) label (SelectOptions.tabs <$> labels) .tabs }
       body
 
 abbrev Component.present
@@ -510,8 +498,8 @@ def PresentationNode.snoc
     .own { LocalState := _, node := component } (body.snoc (fun ref => .there (rename ref)) cell)
   | .ownText target label editor body =>
     .ownText target label editor (body.snoc rename cell)
-  | .ownChoice (decidableEq := _) (key := _) target label options selected availability body =>
-    .ownChoice target label options selected availability (body.snoc rename cell)
+  | .ownChoice (decidableEq := _) (key := _) target label options body =>
+    .ownChoice target label options (body.snoc rename cell)
   | .bind initial body => .bind initial (body.snoc (fun ref => .there (rename ref)) cell)
 
 def PresentationNode.group
@@ -530,8 +518,8 @@ def PresentationNode.group
         label.rename rename <*> arrangement)
   | .own component body => .own component (body.group (fun ref => .there (rename ref)) label)
   | .ownText target label' editor body => .ownText target label' editor (body.group rename label)
-  | .ownChoice (decidableEq := _) (key := _) target label' options selected availability body =>
-    .ownChoice target label' options selected availability (body.group rename label)
+  | .ownChoice (decidableEq := _) (key := _) target label' options body =>
+    .ownChoice target label' options (body.group rename label)
   | .bind initial body => .bind initial (body.group (fun ref => .there (rename ref)) label)
 
 abbrev Columns.nil {Γ : Context} {α : Type} : Columns Γ α :=
@@ -612,6 +600,40 @@ abbrev Component.sequence
   (second : Component Γ α β)
   : Component Γ α β :=
   .observe first second.weaken
+
+def Component.enumWithAvailability
+  {Γ : Context}
+  {α β : Type}
+  [Constructors β]
+  (path : Path α β)
+  (label : Computation Γ α String)
+  (options : List (Labelled β))
+  (availability : Computation Γ α (β → OptionAvailability))
+  (tags_nodup : (options.map (Constructors.tag ·.value)).Nodup := by decide)
+  (labels_nodup : (options.map (·.label)).Nodup := by decide)
+  : Component Γ α :=
+  .sequence
+    (.checkAt path ((fun available chosen => (available chosen).errors)
+      <$> availability <*> { inputs := inputs[path], run := id })) <|
+  .select path label ((SelectOptions.ofValues options tags_nodup labels_nodup).withAvailability <$>
+    availability)
+
+def Component.enumSetWithAvailability
+  {Γ : Context}
+  {α β : Type}
+  [Constructors β]
+  (path : Path α { items : List β // items.Nodup })
+  (label : Computation Γ α String)
+  (options : List (Labelled β))
+  (availability : Computation Γ α (β → OptionAvailability))
+  (tags_nodup : (options.map (Constructors.tag ·.value)).Nodup := by decide)
+  (labels_nodup : (options.map (·.label)).Nodup := by decide)
+  : Component Γ α :=
+  .sequence
+    (.checkAt path ((fun available chosen => chosen.val.flatMap (available · |>.errors))
+      <$> availability <*> { inputs := inputs[path], run := id })) <|
+  .choices path label ((SelectOptions.ofValues options tags_nodup labels_nodup).withAvailability <$>
+    availability)
 
 abbrev Component.withOutput
   {Γ : Context}
@@ -761,17 +783,19 @@ def Component.choice
   (labels_nodup : (branches.map (·.label)).Nodup := by simp <;> decide)
   : Component Γ α :=
   let options : SelectOptions _ β := {
+    keyOf := Constructors.tag
     options := branches.map fun branch => {
-      key := Constructors.tagOf branch.constructor
       label := branch.label
-      start := Constructors.inject branch.constructor branch.initial }
-    keys_nodup := by simpa [List.map_map, Function.comp_def] using tags_nodup
+      start := Constructors.inject branch.constructor branch.initial
+      available := .enabled }
+    keys_nodup := by
+      simpa [List.map_map, Function.comp_def, LawfulConstructors.tag_inject] using tags_nodup
     labels_nodup := by simpa [List.map_map, Function.comp_def] using labels_nodup }
   let bodies := branches.map fun branch =>
     let target := (PartialPath.ofPath path).trans (.constructor branch.constructor .self)
     Component.zoom? (.const (some target)) branch.body
   .present <|
-    .own (.select path label (.const options) Constructors.tag) <|
+    .own (.select path label (.const options)) <|
       Presentation.ownAll Renaming.shift { inputs := inputs[path], run := Constructors.tag }
         (fun tag placed => match placed with
           | [] => .group none .plain []

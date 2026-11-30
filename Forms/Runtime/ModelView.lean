@@ -13,14 +13,10 @@ open Forms.Model
 def editorValue {α : Type} : Model.Editor α → α → Display.Value
   | .formatted format, value => .text format.kind (format.print value) .onLeave
   | .checkbox, value => .checkbox value
-  | .choices (key := _) { options, .. } selected, value =>
-    .choices (value.map (Key.encode ∘ selected))
-      (options.map fun option => { value := Key.encode option.key, label := option.label })
   | .refine editor print .., value => editorValue editor (print value)
   | .whileTyping editor, value => match editorValue editor value with
     | .text kind text _ => .text kind text .whileTyping
     | .checkbox checked => .checkbox checked
-    | .choices selected options => .choices selected options
 
 def stale
   {α : Type}
@@ -94,9 +90,6 @@ def button
     input := .action
     messages := [] }
 
-def option {Key : Type} [Lean.ToJson Key] (reference : Reference Key) : Display.ChoiceOption :=
-  { value := reference.wireKey.value, label := reference.displayText }
-
 inductive ActionError where
   | decode (error : DecodeError)
   | invalid (error : Model.InvocationError)
@@ -164,6 +157,7 @@ structure NodeEvaluation
   locals : state
   view : viewType
   requests : List HttpRequest
+  checks : List Diagnostic
   /-- Reactions innermost first. -/
   pending : List PendingRoute
   /-- Draws new item ids from the `Supply` state. -/
@@ -245,6 +239,7 @@ def bound
   locals := { value := stored, tail := body.locals }
   view := body.view
   requests := body.requests
+  checks := body.checks
   pending := body.pending.map (·.under 0)
   apply := fun route trigger => match route with
     | 0 :: rest => do
@@ -266,6 +261,7 @@ def observed
   locals := { producer := producer.locals, consumers := body.locals }
   view := view
   requests := producer.requests ++ body.requests
+  checks := producer.checks ++ body.checks
   pending := producer.pending.map (·.under 0) ++ body.pending.map (·.under 1)
   apply := fun route trigger => match route with
     | 0 :: rest => do
@@ -360,6 +356,7 @@ def evaluateField
     view := targetControl written .edit ambient target location (label.eval value env) disabled
       (shown current)
     requests := []
+    checks := []
     pending := []
     apply := fun route trigger => match route with
       | [] => do
@@ -383,6 +380,82 @@ def evaluateField
           return written.set updated value env
       | _ => absent }
 
+def selectable
+  {β ChoiceKey : Type}
+  [Model.Key ChoiceKey]
+  (options : SelectOptions ChoiceKey β)
+  : List Display.SelectableOption :=
+  options.options.map fun option => {
+    value := Key.encode (options.key option)
+    label := option.label
+    disabledReason := match option.available with
+      | .enabled => none
+      | .disabled reason => some reason }
+
+def checkDiagnostics
+  (location : ErasedLocation)
+  (errors : List String)
+  : List Diagnostic :=
+  errors.map fun message => { kind := .error, message, targets := .locations location [] }
+
+def evaluateCheck
+  {Γ : Context}
+  {α β : Type}
+  (path : Path α β)
+  (errors : Computation Γ α (List String))
+  (value : α)
+  (env : Env Γ)
+  (location : ErasedLocation)
+  : NodeEvaluation Γ α Unit Unit (Hollow 0) where
+  output := ()
+  locals := ()
+  view := fun _ => .hidden
+  requests := []
+  checks := checkDiagnostics (location ++ path.erase) (errors.eval value env)
+  pending := []
+  apply := fun _ _ => absent
+
+def evaluateChoices
+  {Γ : Context}
+  {α β ChoiceKey : Type}
+  [DecidableEq ChoiceKey]
+  [Model.Key ChoiceKey]
+  (written : Model.Target Γ α { items : List β // items.Nodup })
+  (label : Computation Γ α String)
+  (options : Computation Γ α (SelectOptions ChoiceKey β))
+  (value : α)
+  (env : Env Γ)
+  (ambient : Ambient)
+  (target : Display.Target)
+  (location : ErasedLocation)
+  (disabled : Bool)
+  : NodeEvaluation Γ α Unit Unit Display.Control :=
+  let options := options.eval value env
+  let checked := (written.get value env).val.map options.keyOf
+  let control := targetControl written .select ambient target location (label.eval value env)
+    disabled (.choices (checked.map Key.encode) (selectable options))
+  { output := ()
+    locals := ()
+    view := control
+    requests := []
+    checks := []
+    pending := []
+    apply := fun route trigger => do
+      if disabled then throw (.invalid .disabled)
+      match route, ← trigger.argument with
+      | [], some (.texts wires) =>
+        let keys ← wires.mapM fun wire => do
+          let some key := Key.decode wire | throw (.invalid (.unavailableBranch wire))
+          match options.chooseKeeping checked key with
+          | .ok _ => pure key
+          | .error .unlisted => throw (.invalid (.unavailableBranch wire))
+          | .error (.disabled reason) => throw (.invalid (.disabledBranch wire reason))
+        return written.set (options.starts fun option => keys.contains (options.key option)) value
+          env
+      | [], some _ => throw (.decode (.clientBug (.wrongArgument "a list of options")))
+      | [], none => throw (.decode (.clientBug .missingArgument))
+      | _, _ => absent }
+
 def evaluateSelect
   {Γ : Context}
   {α β ChoiceKey : Type}
@@ -391,8 +464,6 @@ def evaluateSelect
   (written : Model.Target Γ α β)
   (label : Computation Γ α String)
   (options : Computation Γ α (SelectOptions ChoiceKey β))
-  (selected : β → ChoiceKey)
-  (availability : Computation Γ α (SelectOption ChoiceKey β → OptionAvailability))
   (value : α)
   (env : Env Γ)
   (ambient : Ambient)
@@ -401,35 +472,26 @@ def evaluateSelect
   (disabled : Bool)
   : NodeEvaluation Γ α Unit Unit (Display.ControlOf Display.ChoiceInput) :=
   let options := options.eval value env
-  let availability := availability.eval value env
-  let selected := selected (written.get value env)
-  let shown := if options.options.any (·.key == selected) then Key.encode selected else ""
+  let selected := options.keyOf (written.get value env)
+  let shown := if options.options.any (options.key · == selected) then Key.encode selected else ""
   let control := targetControl written .select ambient target location (label.eval value env)
-    disabled
-    ({ selected := shown
-       options := options.options.map fun option => {
-         value := Key.encode option.key
-         label := option.label
-         disabledReason := match availability option with
-           | .enabled => none
-           | .disabled reason => some reason } } : Display.ChoiceInput)
+    disabled ({ selected := shown, options := selectable options } : Display.ChoiceInput)
   { output := ()
     locals := ()
-    view := { control with
-      messages := control.messages ++
-        (control.input.editor.disabledChoice.map ({ kind := .error, text := · })).toList }
+    view := control
     requests := []
+    checks := []
     pending := []
     apply := fun route trigger => do
       if disabled then throw (.invalid .disabled)
       match route, ← trigger.argument with
       | [], some (.text wire) =>
         let some key := Key.decode wire | throw (.invalid (.unavailableBranch wire))
-        let option ← match options.choose availability key with
+        let option ← match options.choose key with
           | .ok option => pure option
           | .error .unlisted => throw (.invalid (.unavailableBranch wire))
           | .error (.disabled reason) => throw (.invalid (.disabledBranch wire reason))
-        if option.key == selected then
+        if options.key option == selected then
           return { value, state := env, locals := (), invalidations := [], call := none }
         return written.set option.start value env
       | [], some _ => throw (.decode (.clientBug (.wrongArgument "an option")))
@@ -447,6 +509,7 @@ def beside
   locals := body.locals
   view := body.view
   requests := control.requests ++ body.requests
+  checks := control.checks ++ body.checks
   pending := control.pending.map (·.under 0) ++ body.pending.map (·.under 1)
   apply := fun route trigger => match route with
     | 0 :: rest => do
@@ -510,6 +573,7 @@ def evaluateNode
       locals := ()
       view := fun _ => .control control
       requests := []
+      checks := []
       pending := []
       apply := fun route trigger => match route with
         | [] => do
@@ -527,8 +591,10 @@ def evaluateNode
       locals := ()
       view := fun _ => .computed (label.eval value env) (computation.eval value env)
       requests := []
+      checks := []
       pending := []
       apply := fun _ _ => absent }
+  | .check path errors => evaluateCheck path errors value env location
   | .button caption action =>
     let current := locals.filter fun call =>
       call.location == location && ambient.fetchState.inFlight call.id
@@ -542,6 +608,7 @@ def evaluateNode
         input := .action
         messages := [] }
       requests := []
+      checks := []
       pending := (current.map fun call => { route := [], waiting := .call call.id }).toList
       apply := fun route trigger => match route, trigger with
         | [], .input argument _ => do
@@ -563,6 +630,7 @@ def evaluateNode
       locals := body.locals
       view := fun content => if availability == .hidden then .hidden else body.view content
       requests := if availability == .hidden then [] else body.requests
+      checks := body.checks
       pending := if availability == .hidden then [] else body.pending
       apply := fun route trigger => match availability, trigger with
         | .hidden, .input ..
@@ -584,6 +652,7 @@ def evaluateNode
       locals := { locals with call, body := body.locals }
       view := body.view
       requests := body.requests
+      checks := body.checks
       pending := body.pending.map (·.under 0) ++
         (current.map fun pending => { route := [], waiting := .reaction pending.epoch }).toList ++
         (call.map fun reaction => { route := [], waiting := .call reaction.call.id }).toList
@@ -613,15 +682,19 @@ def evaluateNode
         | (_ + 1) :: _, .input ..
         | (_ + 1) :: _, .react
         | (_ + 1) :: _, .resume .. => absent }
-  | .select (decidableEq := _) (key := _) written label options selected availability hint =>
-    (evaluateSelect written label options selected availability value env ambient target location
-      disabled).mapView fun control _ =>
+  | .select (decidableEq := _) (key := _) written label options hint =>
+    (evaluateSelect written label options value env ambient target location disabled).mapView
+      fun control _ =>
         .control (control.erase fun input => .choice input.selected input.options hint)
+  | .choices (decidableEq := _) (key := _) written label options =>
+    (evaluateChoices written label options value env ambient target location disabled).mapView
+      fun control _ => .control control
   | .output computation =>
     { output := computation.eval value env
       locals := ()
       view := fun _ => .hidden
       requests := []
+      checks := []
       pending := []
       apply := fun _ _ => absent }
   | .issues =>
@@ -629,6 +702,7 @@ def evaluateNode
       locals := ()
       view := fun _ => .hidden
       requests := []
+      checks := []
       pending := []
       apply := fun _ _ => absent }
   | .reports path =>
@@ -636,6 +710,7 @@ def evaluateNode
       locals := ()
       view := fun _ => .hidden
       requests := []
+      checks := []
       pending := []
       apply := fun _ _ => absent }
   | .statusMarker reports =>
@@ -643,6 +718,7 @@ def evaluateNode
       locals := ()
       view := fun _ => .marker (reports.eval value env)
       requests := []
+      checks := []
       pending := []
       apply := fun _ _ => absent }
   | .zoom? computation body =>
@@ -654,6 +730,7 @@ def evaluateNode
         locals
         view := fun _ => .hidden
         requests := []
+        checks := []
         pending := []
         apply := fun _ _ => absent }
     | some path, some focused =>
@@ -663,6 +740,7 @@ def evaluateNode
         locals := body.locals
         view := body.view
         requests := body.requests
+        checks := body.checks
         pending := body.pending
         apply := fun route trigger => do
           let updated ← body.apply route trigger
@@ -683,6 +761,7 @@ def evaluateNode
       locals := ⟨status, body.locals⟩
       view := body.view
       requests := source.request?.toList ++ body.requests
+      checks := body.checks
       pending := body.pending
       apply := fun route trigger => do
         let updated ← body.apply route trigger
@@ -709,6 +788,7 @@ def evaluateNode
       locals := states
       view := render (rows.map (·.view))
       requests := rows.flatMap (·.requests)
+      checks := rows.flatMap (·.checks)
       pending := rows.zipIdx.flatMap fun (row, index) => row.pending.map (·.under index)
       apply := fun route trigger => match route with
         | index :: rest => do
@@ -749,6 +829,7 @@ def evaluatePresentation
       locals := ()
       view := layouts.map (renderLayout presentations)
       requests := []
+      checks := []
       pending := []
       apply := fun _ _ => absent }
   | .own (holes := owns) component body =>
@@ -770,9 +851,9 @@ def evaluatePresentation
       | _, .there view => presentations view
     beside control <| evaluatePresentation body value env ambient locals (target.child 1) location
       disabled presentations
-  | .ownChoice (decidableEq := _) (key := _) written label options selected availability body =>
-    let control := evaluateSelect written label options selected availability value env ambient
-      (target.child 0) location disabled
+  | .ownChoice (decidableEq := _) (key := _) written label options body =>
+    let control := evaluateSelect written label options value env ambient (target.child 0) location
+      disabled
     let presentations : Presentations (.control .choice :: Δ) := fun {shape} view =>
       match shape, view with
       | _, .here => control.view
@@ -797,8 +878,13 @@ def evaluate
   (controlMessages : List ControlMessage)
   : Evaluated Γ α component.LocalState β :=
   let ambient := Ambient.of fetchState diagnostics controlMessages
-  let evaluated := (evaluateNode component.node value env ambient locals {} []).closed
-  { toNodeEvaluation := { evaluated with view := evaluated.view.dedupe }
+  let checked := (evaluateNode component.node value env ambient locals {} []).closed
+  let checks := checked.checks
+  /- Checks are only known after a pass; a second one shows them at controls and in `.issues`. -/
+  let evaluated := if checks.isEmpty then checked else
+    let shown := Ambient.of fetchState (diagnostics ++ checks) controlMessages
+    (evaluateNode component.node value env shown locals {} []).closed
+  { toNodeEvaluation := { evaluated with view := evaluated.view.dedupe, checks }
     toAmbient := ambient
     value, env }
 

@@ -35,6 +35,7 @@ private def offered (state : State) : IO (List String) := do
   | .hostWidget ..
   | .field ..
   | .choice ..
+  | .choices ..
   | .action => throw (IO.userError "FAIL Accent is no swatch picker")
 
 private def submitted (state : State) : Bool :=

@@ -19,6 +19,23 @@ theorem render_keys_nodup
   unfold render evaluate
   exact Display.View.dedupe_keys_nodup _
 
+theorem evaluateNode_hidden_checks
+  {Γ : Model.Context}
+  {α state β : Type}
+  {holes : Nat}
+  (body : Model.ComponentNode Γ α state β holes)
+  (value : α)
+  (env : Model.Env Γ)
+  (ambient : Ambient)
+  (locals : state)
+  (target : Display.Target)
+  (location : Model.ErasedLocation)
+  (disabled : Bool)
+  : (evaluateNode (.withAvailability (.const .hidden) body) value env ambient locals target
+      location disabled).checks =
+    (evaluateNode body value env ambient locals target location true).checks := by
+  cases disabled <;> rfl
+
 attribute [local simp] StateT.run bind StateT.bind Except.bind pure StateT.pure Except.pure throw
   throwThe MonadExcept.throw MonadExceptOf.throw StateT.lift StateT.instMonadExceptOf
   instMonadExceptOfExcept Except.mapError MonadExcept.ofExcept in

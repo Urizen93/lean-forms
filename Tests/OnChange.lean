@@ -32,6 +32,7 @@ private def apply (state : State) (label : String) (argument : Input) : IO State
 private def choose (state : State) (option : String) : IO State := do
   let options := match (← control state "Currency").input with
     | .choice (options := options) .. => options
+    | .choices ..
     | .field ..
     | .action
     | .hostWidget .. => []

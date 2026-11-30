@@ -22,6 +22,7 @@ private def control (state : ModelForm.State form) (label : String) : IO Display
 
 private def options : Display.Editor → List Display.SelectableOption
   | .choice (options := options) .. => options
+  | .choices ..
   | .field ..
   | .action
   | .hostWidget .. => []

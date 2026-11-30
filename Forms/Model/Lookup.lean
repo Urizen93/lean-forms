@@ -65,6 +65,10 @@ inductive OptionAvailability where
 def OptionAvailability.always {α : Type} (_option : α) : OptionAvailability :=
   .enabled
 
+def OptionAvailability.errors : OptionAvailability → List String
+  | .enabled => []
+  | .disabled reason => [reason]
+
 /-- `more` when the server left some matches out. -/
 structure LookupResults (Key Details : Type) [ToJson Key] where
   found : List (LookupCandidate Key Details)

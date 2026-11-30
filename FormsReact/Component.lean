@@ -97,11 +97,6 @@ structure Checkbox where
   onChange : Action
   deriving ToJson, FromJson, BEq, Repr
 
-structure ChoiceOption where
-  value : String
-  label : String
-  deriving ToJson, FromJson, BEq, Repr
-
 structure SelectableOption where
   value : String
   label : String
@@ -119,15 +114,14 @@ structure Choice where
   onChange : Action
   deriving ToJson, FromJson, BEq, Repr
 
-/-- `onChange` receives the picked options' `value`s, or `{ "pick": Forms.Model.Evidence }`. -/
+/-- `onChange` receives the checked options' `value`s. -/
 structure Choices where
   name : String
   label : String
   values : List String
-  options : List ChoiceOption
+  options : List SelectableOption
   disabled : Bool
   errors : List String
-  evidence : Evidence
   onChange : Action
   deriving ToJson, FromJson, BEq, Repr
 
@@ -252,7 +246,7 @@ mutual
 def Component.pickFields : Component → List String
   | .textField { name, disabled, evidence, .. } => pickField name disabled evidence
   | .checkbox { name, disabled, evidence, .. } => pickField name disabled evidence
-  | .choices { name, disabled, evidence, .. } => pickField name disabled evidence
+  | .choices _ => []
   | .choice _ => []
   | .combobox { note, .. } => pickFieldsOf note
   | .output _ => []

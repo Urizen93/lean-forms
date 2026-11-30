@@ -88,6 +88,7 @@ private def lookupRefresh : IO Unit := do
   let some choice := initial.evaluation.view.controls.find? fun control =>
       control.label == "Business partner" && match control.input with
         | .choice .. => true
+        | .choices ..
         | .field ..
         | .action
         | .hostWidget .. => false
@@ -114,6 +115,9 @@ private def lookupRefresh : IO Unit := do
     else candidate
   let changed ← IO.ofExcept ((LookupResults.ofList changed false).mapError toString)
   let reloaded ← execute refreshing (.loaded pending (.ok (toJson changed)))
+  check "LookupChecksHeldSelectionAmongMatches"
+    (reloaded.evaluation.checks.map (·.message) == ["Newly blocked."] &&
+      !(ModelForm.submit { reloaded with outbox := [] }).outbox.contains .submit)
   let rejected ← execute reloaded (.apply choice.key (some (.text (wire "barcelona"))))
   check "InvalidationUsesUpdatedAvailability"
     (rejected.ui.rejection ==

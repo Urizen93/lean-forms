@@ -40,14 +40,16 @@ def ComponentNode.rename
   | .hostWidget contract target label input =>
     .hostWidget contract (target.rename rename) (label.rename rename) (input.rename rename)
   | .computed label value => .computed (label.rename rename) (value.rename rename)
+  | .check path errors => .check path (errors.rename rename)
   | .button caption action => .button (caption.rename rename) (action.rename rename)
   | .withAvailability availability body =>
     .withAvailability (availability.rename rename) (body.rename rename)
   | .onChange react body =>
     .onChange (fun old new => (react old new).rename rename) (body.rename rename)
-  | .select (decidableEq := _) (key := _) target label options selected availability hint =>
-    .select (target.rename rename) (label.rename rename) (options.rename rename) selected
-      (availability.rename rename) hint
+  | .select (decidableEq := _) (key := _) target label options hint =>
+    .select (target.rename rename) (label.rename rename) (options.rename rename) hint
+  | .choices (decidableEq := _) (key := _) target label options =>
+    .choices (target.rename rename) (label.rename rename) (options.rename rename)
   | .output value => .output (value.rename rename)
   | .issues => .issues
   | .reports path => .reports path
@@ -73,9 +75,9 @@ def PresentationNode.rename
   | .own component body => .own (component.rename rename) (body.rename rename.lift)
   | .ownText target label editor body =>
     .ownText (target.rename rename) (label.rename rename) editor (body.rename rename)
-  | .ownChoice (decidableEq := _) (key := _) target label options selected availability body =>
-    .ownChoice (target.rename rename) (label.rename rename) (options.rename rename) selected
-      (availability.rename rename) (body.rename rename)
+  | .ownChoice (decidableEq := _) (key := _) target label options body =>
+    .ownChoice (target.rename rename) (label.rename rename) (options.rename rename)
+      (body.rename rename)
   | .bind initial body => .bind initial (body.rename rename.lift)
 
 end

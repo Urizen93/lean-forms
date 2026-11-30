@@ -35,6 +35,8 @@ import Tests.LookupCandidates
 import Tests.Invalidation
 import Tests.PrivateState
 import Tests.Shipping
+import Tests.Checks
+import Tests.Choices
 import Tests.HostWidget
 
 meta import Forms.Model.Computation.Theorems
@@ -72,4 +74,6 @@ public def main : IO Unit := do
   Tests.Invalidation.run
   Tests.PrivateState.run
   Tests.Shipping.run
+  Tests.Checks.run
+  Tests.Choices.run
   Tests.HostWidget.run

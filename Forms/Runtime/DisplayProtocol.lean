@@ -20,9 +20,9 @@ def widgetName : Editor → String
   | .field (.text .date _ _) _ => "dateInput"
   | .field (.text .uuid _ _) _ => "uuidInput"
   | .field (.checkbox _) _ => "checkbox"
-  | .field (.choices ..) _ => "choices"
   | .choice (hint := .plain) .. => "choice"
   | .choice (hint := .tabs) .. => "tabs"
+  | .choices .. => "choices"
   | .action => "action"
   | .hostWidget .. => "hostWidget"
 
