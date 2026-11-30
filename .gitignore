@@ -2,3 +2,4 @@
 node_modules/
 packages/react/dist/
 web/dist/
+dev/web3/dist/

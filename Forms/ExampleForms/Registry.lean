@@ -20,6 +20,7 @@ public import Forms.ExampleForms.Swatches
 public import Forms.ExampleForms.PrivateState
 public import Forms.ExampleForms.Shipping
 public import Forms.ExampleForms.ExchangeRate
+public import Forms.ExampleForms.BusinessPartner
 public import Forms.Runtime.FormDefinition
 public import Std.Data.HashMap
 
@@ -105,6 +106,9 @@ def forms : List (String × RegisteredForm) := [
     submitUrl := "/api/submit" }),
   ("swatches", {
     definition := .ofModel Swatches.Theme Swatches.form Swatches.initial
+    submitUrl := "/api/submit" }),
+  ("business-partner", {
+    definition := .ofModel BusinessPartner BusinessPartner.form BusinessPartner.initial
     submitUrl := "/api/submit" })]
 
 def api (request : Model.HttpRequest) : Option Lean.Json :=

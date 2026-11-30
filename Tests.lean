@@ -28,6 +28,7 @@ import Tests.ServerForm
 import Tests.Evidence
 import Tests.Endpoints
 import Tests.Lookup
+import Tests.BusinessPartner
 import Tests.OnChange
 import Tests.Call
 import Tests.SearchSelect

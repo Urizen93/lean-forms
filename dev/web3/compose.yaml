@@ -1,0 +1,11 @@
+services:
+  local-development:
+    environment:
+      - VITE_BUNDLED_DEV=disabled
+    volumes:
+      - type: bind
+        source: ${LEAN_FORMS_DIST:-../lean-forms/dev/web3/dist}
+        target: /app/public/__lean_forms__
+        read_only: true
+        bind:
+          create_host_path: false
