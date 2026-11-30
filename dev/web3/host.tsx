@@ -1,17 +1,38 @@
 import { createRoot } from 'react-dom/client';
-import { LeanForm, defaults, type FormsReact, type Wire } from '../../packages/react/src/index.js';
-import { lookupTransport } from './adapter.js';
+import {
+  LeanForm,
+  defaults,
+  type FormsReact,
+  type HttpTransport,
+  type Wire,
+} from '../../packages/react/src/index.js';
 
 function InspectButton(props: FormsReact.Button) {
-  return <defaults.Button {...props} label={props.onClick === 'submit' ? 'Inspect selection' : props.label} />;
+  const label = props.onClick === 'submit' ? 'Inspect selection' : props.label;
+  return <defaults.Button {...props} label={label} />;
 }
+
+function transport(authenticated: HttpTransport): HttpTransport {
+  return async request => {
+    if (request.url === '/api/submit' && request.method === 'POST') {
+      return Response.json(JSON.parse(request.body ?? 'null'));
+    }
+    return authenticated(request);
+  };
+}
+
+const organizationPrompt = `<h1>Business partner lookup</h1>
+<form>
+  <label>Organization ID <input name="organization" required></label>
+  <button>Open lookup</button>
+</form>`;
 
 async function main() {
   const main = document.querySelector('main');
   if (!main) throw new Error('Missing development host.');
   const organization = new URL(location.href).searchParams.get('organization');
   if (!organization) {
-    main.innerHTML = '<h1>Business partner lookup</h1><form><label>Organization ID <input name="organization" required></label><button>Open lookup</button></form>';
+    main.innerHTML = organizationPrompt;
     return;
   }
   const authModule = '/src/dev/lean-forms-auth.ts';
@@ -22,7 +43,7 @@ async function main() {
   const start: Wire.FormStart = await response.json();
   createRoot(main).render(<LeanForm start={start}
     moduleUrl={new URL('/__lean_forms__/forms.mjs', location.href)}
-    transport={lookupTransport(authenticated)} components={{ button: InspectButton }} />);
+    transport={transport(authenticated)} components={{ button: InspectButton }} />);
 }
 
 main().catch(error => {

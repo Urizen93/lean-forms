@@ -3,7 +3,7 @@ module
 import Forms.ExampleForms.BusinessPartner
 meta import Forms.ExampleForms.BusinessPartner
 
-namespace Tests.Web3Lookup
+namespace Tests.BusinessPartner
 open Lean Forms.Model Forms.ExampleForms
 
 private def document : Uuid := ⟨"123e4567-e89b-12d3-a456-426614174000", by decide⟩
@@ -26,13 +26,14 @@ private def row (id : String) (disabled : Bool) : Json :=
 
 private def active := row document.value.toUpper false
 private def blocked := row "123e4567-e89b-12d3-a456-426614174001" true
+private def duplicate := row document.value true
 
 #guard (BusinessPartner.decodeResults (page (.arr #[active, blocked]))).toOption.any fun result =>
   result.more && result.found.map (·.details) == [.active, .blocked] &&
     result.found.head?.map (·.reference) == some { id := document, displayText := "Partner" }
 
 #guard (BusinessPartner.decodeResults (page .null)).toOption.any (·.found.isEmpty)
-#guard (BusinessPartner.decodeResults (page (.arr #[active, row document.value true]))).isOk == false
+#guard (BusinessPartner.decodeResults (page (.arr #[active, duplicate]))).isOk == false
 #guard (BusinessPartner.decodeResults (page (.arr #[row "bad" false]))).isOk == false
 #guard (BusinessPartner.decodeResults (page (.arr #[Json.mkObj [
   ("Id", toJson document), ("DisplayValue", .str "Partner")]]))).isOk == false

@@ -40,8 +40,8 @@ def BusinessPartner.request (documentId : Uuid) (text : String) : HttpRequest :=
   let entity := "BusinessPartnerWithMetadataAndDetails"
   let path := s!"/api/prediction-lookup/{documentId.value}/oneunlinked/{entity}/{entity}"
   let page := "/00000000-0000-0000-0000-000000000000?listStart=0&listCount=20"
-  let search := if text.isEmpty then "" else
-    "&search=" ++ (Std.Http.URI.EncodedQueryString.encode text Std.Http.Internal.Char.isUnreserved).toString
+  let encoded := Std.Http.URI.EncodedQueryString.encode text Std.Http.Internal.Char.isUnreserved
+  let search := if text.isEmpty then "" else "&search=" ++ encoded.toString
   { method := .get, url := path ++ page ++ search, body := none }
 
 def BusinessPartner.availability
@@ -62,7 +62,8 @@ def BusinessPartner.form : Component [] BusinessPartner.Raw :=
       .lookup path[BusinessPartner.Field.partner] "Business partner"
         { inputs := inputs[path[BusinessPartner.Field.documentId]]
           run := fun documentId text => match documentId with
-            | some documentId => .fetch (BusinessPartner.request documentId text) BusinessPartner.decodeResults
+            | some documentId =>
+              .fetch (BusinessPartner.request documentId text) BusinessPartner.decodeResults
             | none => .pure .empty }
         (.const BusinessPartner.availability)]
 
