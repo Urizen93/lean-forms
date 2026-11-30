@@ -17,7 +17,7 @@ async function main() {
   const authModule = '/src/dev/lean-forms-auth.ts';
   const { createLookupClient } = await import(/* @vite-ignore */ authModule);
   const authenticated = await createLookupClient(organization);
-  const response = await fetch('/__lean_forms__/start');
+  const response = await fetch('/__lean_forms__/start.json');
   if (!response.ok) throw new Error('Could not load the development form.');
   const start: Wire.FormStart = await response.json();
   createRoot(main).render(<LeanForm start={start}
