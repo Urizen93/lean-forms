@@ -132,8 +132,7 @@ inductive ComponentNode : (Γ : Context) → (model state output : Type) → (ho
       (react : (old new : α) → Action Γ α)
       (body : ComponentNode Γ α state β holes)
       : ComponentNode Γ α (ReactionState α state) β holes
-  /-- A choice among `options` for the value at `target`, which marks the option it keys.
-  Choosing a different option sets the value to its `start`, unless the option is disabled. -/
+  /-- Choosing an option sets the value to its `start`, unless the option is disabled. -/
   | select {Γ : Context}
       {α β Key : Type}
       [decidableEq : DecidableEq Key]
@@ -143,8 +142,7 @@ inductive ComponentNode : (Γ : Context) → (model state output : Type) → (ho
       (options : Computation Γ α (SelectOptions Key β))
       (hint : ChoiceHint)
       : ComponentNode Γ α Unit Unit 0
-  /-- Any of `options`, written as their `start`s in the options' order; the values at `target`
-  check the options they key. A disabled option can stay checked but not become checked. -/
+  /-- A disabled option can stay checked but not become checked. -/
   | choices {Γ : Context}
       {α β Key : Type}
       [decidableEq : DecidableEq Key]

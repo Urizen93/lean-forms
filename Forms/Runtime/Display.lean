@@ -48,7 +48,7 @@ inductive Editor where
   | field (value : Value) (evidence : Evidence)
   /-- `selected` is the active option's `value`, or empty when no option matches. -/
   | choice (selected : String) (options : List SelectableOption) (hint : Model.ChoiceHint)
-  /-- `selected` are the checked options' `value`s; its argument is the new list. -/
+  /-- Its argument is the checked options' values. -/
   | choices (selected : List String) (options : List SelectableOption)
   /-- A button; its argument is ignored. -/
   | action

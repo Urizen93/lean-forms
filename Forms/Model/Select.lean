@@ -11,7 +11,6 @@ structure SelectOption (α : Type) where
   start : α
   available : OptionAvailability
 
-/-- An option's key is `keyOf` of its `start`, which is also how a value finds its option. -/
 structure SelectOptions (Key α : Type) where
   keyOf : α → Key
   options : List (SelectOption α)
@@ -122,7 +121,7 @@ def SelectOptions.choose
     | .enabled => .ok option
     | .disabled reason => .error (.disabled reason)
 
-/-- As `choose`, but a disabled option is accepted while its key is among `kept`. -/
+/-- Accepts a disabled option whose key is in `kept`. -/
 def SelectOptions.chooseKeeping
   {Key α : Type}
   [DecidableEq Key]
@@ -136,7 +135,6 @@ def SelectOptions.chooseKeeping
     | .enabled => .ok option
     | .disabled reason => if key ∈ kept then .ok option else .error (.disabled reason)
 
-/-- The `start`s of the options `keep` holds for, in the options' order. -/
 def SelectOptions.starts
   {Key α : Type}
   (options : SelectOptions Key α)
