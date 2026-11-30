@@ -296,7 +296,8 @@ def run : IO Unit := do
   check "HiddenComponentsKeepOutputsFresh"
     (hiddenFirst.output == 17 && hiddenChanged.output == 23 &&
       texts "Hidden value" hiddenChanged.view == [] && texts "Observed hidden value" hiddenChanged.view == ["23"])
-  check "HiddenComponentsSuppressRequests" hiddenChanged.requests.isEmpty
+  check "HiddenComponentsKeepReadDependencies"
+    (hiddenChanged.requests == [request 0])
   let labeled := (Component.labeled "Counter result" counter).evaluate 0 Env.nil
   let labeledEdit ← press labeled "Increment"
   let labeled := (Component.labeled "Counter result" counter).evaluate 0 Env.nil {} labeledEdit.locals

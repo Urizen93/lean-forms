@@ -19,7 +19,7 @@ def form : Component [] Person.Raw (List Issue) := named%
         .computed "Current issues" {
           inputs := inputs[ref[issues]]
           run := fun issues => String.intercalate "\n" (issues.map (·.message)) },
-        .disabledWhen (List.isEmpty <$> address) <|
+        .readOnlyWhen (List.isEmpty <$> address) <|
           .button "Go to address problem"
             (.set ref[active] (.const 1) ++
               .visit ((fun issues => issues.head?.bind (·.destination?)) <$> address))];

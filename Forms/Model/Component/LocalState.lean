@@ -16,6 +16,7 @@ def ComponentNode.initialState
   | .field .. => ()
   | .hostWidget .. => ()
   | .computed .. => ()
+  | .check .. => ()
   | .button .. => none
   | .output .. => ()
   | .issues => ()

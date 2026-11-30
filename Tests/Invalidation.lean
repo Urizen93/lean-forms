@@ -37,7 +37,7 @@ private def form : Component [] Nat :=
       .invalidate (.const (.request first)) ++ .invalidate (.const (.request first))),
     .button "Hide second" (.write .self (.const 1)),
     .button "Show second" (.write .self (.const 0)),
-    .disabledWhen (.const true) <|
+    .readOnlyWhen (.const true) <|
       .button "Disabled refresh" (.invalidate (.const (Api.scope Endpoint.search))),
     .button "Refresh and write" (
       .invalidate (.const (.request first)) ++ .write .self (.const 3)),
@@ -103,7 +103,14 @@ private def lookupRefresh : IO Unit := do
   let wire (id : String) : String :=
     Key.encode (some (Reference.wireKey { id, displayText := "" }))
   let chosen ← execute found (.apply choice.key (some (.text (wire "barcelona"))))
+  let resolve := Api.request BusinessPartnersEndpoint.resolve "barcelona"
+  let chosen ← execute chosen (.loaded (← pendingFetch chosen resolve)
+    (.ok (toJson (BusinessPartners.candidates.find? (·.reference.id == "barcelona")))))
+  check "LookupResolvedSelectionCanSubmit"
+    ((ModelForm.submit { chosen with outbox := [] }).outbox.contains .submit)
   let refreshing ← execute chosen (.apply refresh.key none)
+  check "LookupRefreshWaitsForNewResolution"
+    (!(ModelForm.submit { refreshing with outbox := [] }).outbox.contains .submit)
   let pending ← pendingFetch refreshing request
   check "InvalidationPreservesSelection"
     (refreshing.value.partner == chosen.value.partner && chosen.value.partner.isSome)
@@ -115,6 +122,11 @@ private def lookupRefresh : IO Unit := do
     else candidate
   let changed ← IO.ofExcept ((LookupResults.ofList changed false).mapError toString)
   let reloaded ← execute refreshing (.loaded pending (.ok (toJson changed)))
+  let reloaded ← execute reloaded (.loaded (← pendingFetch reloaded resolve)
+    (.ok (toJson (changed.found.find? (·.reference.id == "barcelona")))))
+  check "LookupRefreshRechecksHeldSelection"
+    (reloaded.evaluation.checks.map (·.message) == ["Newly blocked."] &&
+      !(ModelForm.submit { reloaded with outbox := [] }).outbox.contains .submit)
   let rejected ← execute reloaded (.apply choice.key (some (.text (wire "barcelona"))))
   check "InvalidationUsesUpdatedAvailability"
     (rejected.ui.rejection ==
@@ -135,10 +147,10 @@ def run : IO Unit := do
   check "InvalidationDeduplicatesFetches" ((fetches twice).length == 1)
   let hidden ← press loaded "Hide second"
   let hidden ← press hidden "Whole endpoint"
-  check "InvalidationDoesNotFetchInactiveSources"
-    ((fetches hidden).map (·.request) == [first] && !hidden.cache.contains second)
+  check "InvalidationRefreshesHiddenReadDependencies"
+    ((fetches hidden).map (·.request) == [first, second] && hidden.cache.contains second)
   let shown ← press hidden "Show second"
-  check "InvalidationFetchesWhenSourceReturns" ((fetches shown).map (·.request) == [second])
+  check "ShowingHiddenSourceKeepsPendingFetch" (fetches shown).isEmpty
   let composed ← press loaded "Write and refresh"
   check "InvalidationComposesWithWrites"
     (composed.value == 2 && (fetches composed).map (·.request) == [first])
@@ -154,7 +166,8 @@ def run : IO Unit := do
   let hidden ← press opened "Hide second"
   let hidden ← press hidden "Whole endpoint"
   let late ← execute hidden (.loaded oldSecond (.ok (toJson (99 : Nat))))
-  check "InvalidationIgnoresInactiveResponse" (!late.cache.contains second)
+  check "InvalidationIgnoresOldHiddenResponse"
+    ((← pendingFetch late second) != oldSecond && !ready late second 99)
   let refreshing ← press opened "One request"
   let fresh ← pendingFetch refreshing first
   check "InvalidationChangesFetchIdentity" (old != fresh)

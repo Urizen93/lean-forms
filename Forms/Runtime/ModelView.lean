@@ -157,6 +157,7 @@ structure NodeEvaluation
   locals : state
   view : viewType
   requests : List HttpRequest
+  checks : List Diagnostic
   /-- Reactions innermost first. -/
   pending : List PendingRoute
   /-- Draws new item ids from the `Supply` state. -/
@@ -238,6 +239,7 @@ def bound
   locals := { value := stored, tail := body.locals }
   view := body.view
   requests := body.requests
+  checks := body.checks
   pending := body.pending.map (·.under 0)
   apply := fun route trigger => match route with
     | 0 :: rest => do
@@ -259,6 +261,7 @@ def observed
   locals := { producer := producer.locals, consumers := body.locals }
   view := view
   requests := producer.requests ++ body.requests
+  checks := producer.checks ++ body.checks
   pending := producer.pending.map (·.under 0) ++ body.pending.map (·.under 1)
   apply := fun route trigger => match route with
     | 0 :: rest => do
@@ -353,6 +356,7 @@ def evaluateField
     view := targetControl written .edit ambient target location (label.eval value env) disabled
       (shown current)
     requests := []
+    checks := []
     pending := []
     apply := fun route trigger => match route with
       | [] => do
@@ -388,6 +392,29 @@ def selectable
       | .enabled => none
       | .disabled reason => some reason }
 
+def checkDiagnostics
+  (location : ErasedLocation)
+  (errors : List String)
+  : List Diagnostic :=
+  errors.map fun message => { kind := .error, message, targets := .locations location [] }
+
+def evaluateCheck
+  {Γ : Context}
+  {α β : Type}
+  (path : Path α β)
+  (errors : Computation Γ α (List String))
+  (value : α)
+  (env : Env Γ)
+  (location : ErasedLocation)
+  : NodeEvaluation Γ α Unit Unit (Hollow 0) where
+  output := ()
+  locals := ()
+  view := fun _ => .hidden
+  requests := []
+  checks := checkDiagnostics (location ++ path.erase) (errors.eval value env)
+  pending := []
+  apply := fun _ _ => absent
+
 def evaluateChoices
   {Γ : Context}
   {α β ChoiceKey : Type}
@@ -407,12 +434,15 @@ def evaluateChoices
   let checked := (written.get value env).val.map options.keyOf
   let control := targetControl written .select ambient target location (label.eval value env)
     disabled (.choices (checked.map Key.encode) (selectable options))
+  let errors := (written.get value env).val.filterMap fun item =>
+    match options.heldAvailability item with
+    | .enabled => none
+    | .disabled reason => some reason
   { output := ()
     locals := ()
-    view := { control with
-      messages := control.messages ++
-        (control.input.disabledChoice.map ({ kind := .error, text := · })).toList }
+    view := control
     requests := []
+    checks := (evaluateCheck .self (.const errors) value env control.location).checks
     pending := []
     apply := fun route trigger => do
       if disabled then throw (.invalid .disabled)
@@ -450,12 +480,14 @@ def evaluateSelect
   let shown := if options.options.any (options.key · == selected) then Key.encode selected else ""
   let control := targetControl written .select ambient target location (label.eval value env)
     disabled ({ selected := shown, options := selectable options } : Display.ChoiceInput)
+  let errors := match options.heldAvailability (written.get value env) with
+    | .enabled => []
+    | .disabled reason => [reason]
   { output := ()
     locals := ()
-    view := { control with
-      messages := control.messages ++
-        (control.input.editor.disabledChoice.map ({ kind := .error, text := · })).toList }
+    view := control
     requests := []
+    checks := (evaluateCheck .self (.const errors) value env control.location).checks
     pending := []
     apply := fun route trigger => do
       if disabled then throw (.invalid .disabled)
@@ -484,6 +516,7 @@ def beside
   locals := body.locals
   view := body.view
   requests := control.requests ++ body.requests
+  checks := control.checks ++ body.checks
   pending := control.pending.map (·.under 0) ++ body.pending.map (·.under 1)
   apply := fun route trigger => match route with
     | 0 :: rest => do
@@ -547,6 +580,7 @@ def evaluateNode
       locals := ()
       view := fun _ => .control control
       requests := []
+      checks := []
       pending := []
       apply := fun route trigger => match route with
         | [] => do
@@ -564,8 +598,10 @@ def evaluateNode
       locals := ()
       view := fun _ => .computed (label.eval value env) (computation.eval value env)
       requests := []
+      checks := []
       pending := []
       apply := fun _ _ => absent }
+  | .check path errors => evaluateCheck path errors value env location
   | .button caption action =>
     let current := locals.filter fun call =>
       call.location == location && ambient.fetchState.inFlight call.id
@@ -579,6 +615,7 @@ def evaluateNode
         input := .action
         messages := [] }
       requests := []
+      checks := []
       pending := (current.map fun call => { route := [], waiting := .call call.id }).toList
       apply := fun route trigger => match route, trigger with
         | [], .input argument _ => do
@@ -599,15 +636,16 @@ def evaluateNode
     { output := body.output
       locals := body.locals
       view := fun content => if availability == .hidden then .hidden else body.view content
-      requests := if availability == .hidden then [] else body.requests
+      requests := body.requests
+      checks := body.checks
       pending := if availability == .hidden then [] else body.pending
       apply := fun route trigger => match availability, trigger with
         | .hidden, .input ..
         | .hidden, .react
         | .hidden, .resume .. => throw (.invalid .hidden)
-        | .disabled, .input .. => throw (.invalid .disabled)
-        | .disabled, .react
-        | .disabled, .resume ..
+        | .readOnly, .input .. => throw (.invalid .disabled)
+        | .readOnly, .react
+        | .readOnly, .resume ..
         | .enabled, .input ..
         | .enabled, .react
         | .enabled, .resume .. => body.apply route trigger }
@@ -621,6 +659,7 @@ def evaluateNode
       locals := { locals with call, body := body.locals }
       view := body.view
       requests := body.requests
+      checks := body.checks
       pending := body.pending.map (·.under 0) ++
         (current.map fun pending => { route := [], waiting := .reaction pending.epoch }).toList ++
         (call.map fun reaction => { route := [], waiting := .call reaction.call.id }).toList
@@ -662,6 +701,7 @@ def evaluateNode
       locals := ()
       view := fun _ => .hidden
       requests := []
+      checks := []
       pending := []
       apply := fun _ _ => absent }
   | .issues =>
@@ -669,6 +709,7 @@ def evaluateNode
       locals := ()
       view := fun _ => .hidden
       requests := []
+      checks := []
       pending := []
       apply := fun _ _ => absent }
   | .reports path =>
@@ -676,6 +717,7 @@ def evaluateNode
       locals := ()
       view := fun _ => .hidden
       requests := []
+      checks := []
       pending := []
       apply := fun _ _ => absent }
   | .statusMarker reports =>
@@ -683,6 +725,7 @@ def evaluateNode
       locals := ()
       view := fun _ => .marker (reports.eval value env)
       requests := []
+      checks := []
       pending := []
       apply := fun _ _ => absent }
   | .zoom? computation body =>
@@ -694,6 +737,7 @@ def evaluateNode
         locals
         view := fun _ => .hidden
         requests := []
+        checks := []
         pending := []
         apply := fun _ _ => absent }
     | some path, some focused =>
@@ -703,6 +747,7 @@ def evaluateNode
         locals := body.locals
         view := body.view
         requests := body.requests
+        checks := body.checks
         pending := body.pending
         apply := fun route trigger => do
           let updated ← body.apply route trigger
@@ -723,6 +768,7 @@ def evaluateNode
       locals := ⟨status, body.locals⟩
       view := body.view
       requests := source.request?.toList ++ body.requests
+      checks := body.checks
       pending := body.pending
       apply := fun route trigger => do
         let updated ← body.apply route trigger
@@ -749,6 +795,7 @@ def evaluateNode
       locals := states
       view := render (rows.map (·.view))
       requests := rows.flatMap (·.requests)
+      checks := rows.flatMap (·.checks)
       pending := rows.zipIdx.flatMap fun (row, index) => row.pending.map (·.under index)
       apply := fun route trigger => match route with
         | index :: rest => do
@@ -789,6 +836,7 @@ def evaluatePresentation
       locals := ()
       view := layouts.map (renderLayout presentations)
       requests := []
+      checks := []
       pending := []
       apply := fun _ _ => absent }
   | .own (holes := owns) component body =>
@@ -837,8 +885,12 @@ def evaluate
   (controlMessages : List ControlMessage)
   : Evaluated Γ α component.LocalState β :=
   let ambient := Ambient.of fetchState diagnostics controlMessages
-  let evaluated := (evaluateNode component.node value env ambient locals {} []).closed
-  { toNodeEvaluation := { evaluated with view := evaluated.view.dedupe }
+  -- Collect checks before exposing them to diagnostic consumers.
+  let checked := (evaluateNode component.node value env ambient locals {} []).closed
+  let checks := checked.checks.eraseDups
+  let rendering := Ambient.of fetchState (diagnostics ++ checks) controlMessages
+  let evaluated := (evaluateNode component.node value env rendering locals {} []).closed
+  { toNodeEvaluation := { evaluated with view := evaluated.view.dedupe, checks }
     toAmbient := ambient
     value, env }
 

@@ -72,7 +72,7 @@ abbrev Editor.optional
 inductive Availability where
   | enabled
   | hidden
-  | disabled
+  | readOnly
   deriving DecidableEq, Repr
 
 inductive CollectionDisplay (Γ : Context) (α β : Type) : (columns : Nat) → Type 1 where
@@ -112,6 +112,12 @@ inductive ComponentNode : (Γ : Context) → (model state output : Type) → (ho
       {α : Type}
       (label : Computation Γ α String)
       (value : Computation Γ α String)
+      : ComponentNode Γ α Unit Unit 0
+  /-- Client errors block submit; the server must enforce the rule independently. -/
+  | check {Γ : Context}
+      {α β : Type}
+      (path : Path α β)
+      (errors : Computation Γ α (List String))
       : ComponentNode Γ α Unit Unit 0
   | button {Γ : Context}
       {α : Type}

@@ -40,6 +40,7 @@ def ComponentNode.rename
   | .hostWidget contract target label input =>
     .hostWidget contract (target.rename rename) (label.rename rename) (input.rename rename)
   | .computed label value => .computed (label.rename rename) (value.rename rename)
+  | .check path errors => .check path (errors.rename rename)
   | .button caption action => .button (caption.rename rename) (action.rename rename)
   | .withAvailability availability body =>
     .withAvailability (availability.rename rename) (body.rename rename)

@@ -46,7 +46,7 @@ instance : ReportRule PaymentMethod where
 
 def PaymentMethod.field {Γ : Context} : Component Γ PaymentMethod.Raw :=
   .visibleWhen { inputs := inputs[path[PaymentMethod.Field.visible]], run := (·.value) } <|
-  .disabledWhen { inputs := inputs[path[PaymentMethod.Field.disabled]], run := (·.value) } <|
+  .readOnlyWhen { inputs := inputs[path[PaymentMethod.Field.disabled]], run := (·.value) } <|
   .optional path[PaymentMethod.Field.value] "Expense Payment Method" "Not set" "Set" .blpCreditCard
     (.enum .self "Method" [⟨.blpCreditCard, "BLP credit card"⟩, ⟨.privatelyPaid, "Privately paid"⟩])
 
@@ -72,7 +72,7 @@ def PaymentMethod.form : Component [] PaymentMethod.Raw := named%
       .button "Withdraw approval" (.write path[PaymentMethod.Field.approved] (.const none)),
     .computed "Current issues" ((fun issues =>
       String.intercalate "\n" (issues.map (·.message))) <$> issues),
-    .disabledWhen (List.isEmpty <$> issues) <|
+    .readOnlyWhen (List.isEmpty <$> issues) <|
       .button "Go to issue"
         (.visit ((fun issues => issues.head?.bind (·.destination?)) <$> issues))]
 
