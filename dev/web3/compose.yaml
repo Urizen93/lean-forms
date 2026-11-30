@@ -1,0 +1,6 @@
+services:
+  local-development:
+    environment:
+      VITE_LOCAL_LEAN_FORMS_TARGET: http://host.docker.internal:8081
+    extra_hosts:
+      - host.docker.internal:host-gateway
