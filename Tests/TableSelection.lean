@@ -68,7 +68,7 @@ def run : IO Unit := do
   let reset ← browse edited .reset
   check "TableResetClearsSelection"
     (selection reset == .none && toJson reset.value == toJson ExpenseReport.initial)
-  let disabled := Component.readOnlyWhen (.const true) form
+  let disabled := Component.disabledWhen (.const true) form
   let rejected ← IO.ofExcept (ModelForm.execute (model := ExpenseReport) disabled
     (ModelForm.openState (model := ExpenseReport) (supply := supply) disabled ExpenseReport.initial Env.nil)
     (.apply second none))

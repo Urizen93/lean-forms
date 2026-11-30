@@ -82,7 +82,7 @@ def run : IO Unit := do
   check "ActionRejectsUnexpectedArgument"
     (!(ModelForm.execute (model := Nat) counter opened
       (.apply increment (some (.text "100")))).toBool)
-  let disabled := Component.readOnlyWhen (.const true) counter
+  let disabled := Component.disabledWhen (.const true) counter
   let disabledOpened := ModelForm.openState (model := Nat) (supply := supply) disabled 10 env[2]
   let rejected ← press (model := Nat) disabledOpened "Increment"
   check "ActionDisabledRejects"

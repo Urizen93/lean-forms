@@ -5,7 +5,6 @@ public import Forms.ExampleForms.Selections
 public import Forms.ExampleForms.Expenses
 public import Forms.Runtime.ModelForm
 public import Tests.FreshId
-public meta import Forms.Model.Select.Theorems
 
 public section
 namespace Tests.Checks
@@ -33,7 +32,9 @@ private def direct : Component [] Shipping.Parcel.Raw :=
     (.button "Set express" (.write path[Shipping.Parcel.Field.speed] (.const .express)))
 
 private def rowForm : Component [] ExpenseReport.Raw :=
-  .void <| .list path[ExpenseReport.Field.expenses] "Expenses" (.numbered "Expense") "Add" Expense.initial <|
+  .void <|
+    .list path[ExpenseReport.Field.expenses] "Expenses" (.numbered "Expense") "Add"
+      Expense.initial <|
     .sequence
       (.visibleWhen (.const false) <|
         .checkAt path[Expense.Field.amount]
@@ -52,11 +53,14 @@ private def payloadAvailability : Payload.Raw → OptionAvailability
   | .held value => if value.amount > 0 then .enabled else .disabled "Enter a positive amount."
 
 private def payloadForm : Component [] Payload.Raw :=
-  .enumWithAvailability .self "Payload" [⟨.held { amount := 0 }, "Held"⟩] (.const payloadAvailability)
+  .enumWithAvailability .self "Payload" [⟨.held { amount := 0 }, "Held"⟩]
+    (.const payloadAvailability)
 
 def run : IO Unit := do
-  let validPayload := ModelForm.openState (model := Payload) payloadForm (.held { amount := 1 }) Env.nil supply
-  let invalidPayload := ModelForm.openState (model := Payload) payloadForm (.held { amount := 0 }) Env.nil supply
+  let payload (amount : Nat) :=
+    ModelForm.openState (model := Payload) payloadForm (.held { amount }) Env.nil supply
+  let validPayload := payload 1
+  let invalidPayload := payload 0
   check "OptionChecksUseHeldPayloadRatherThanInitialPayload"
     (sendsSubmit validPayload && validPayload.evaluation.checks.isEmpty &&
       !sendsSubmit invalidPayload && invalidPayload.evaluation.checks.map (·.message) ==
@@ -74,10 +78,10 @@ def run : IO Unit := do
     (visible.evaluation.checks.map (·.locations) == [[[.field "speed"]]])
   check "OptionCheckFocusesField"
     ((ModelForm.submit visible).outbox == [.focus (.select [.field "speed"])])
-  let readOnly := Component.readOnlyWhen (.const true) Shipping.form
-  let readOnlyState := ModelForm.openState (model := Shipping.Parcel) readOnly parcel Env.nil supply
-  check "ReadOnlyDoesNotSuppressChecks"
-    (readOnlyState.evaluation.checks == visible.evaluation.checks && !sendsSubmit readOnlyState)
+  let disabled := Component.disabledWhen (.const true) Shipping.form
+  let disabledState := ModelForm.openState (model := Shipping.Parcel) disabled parcel Env.nil supply
+  check "DisabledDoesNotSuppressChecks"
+    (disabledState.evaluation.checks == visible.evaluation.checks && !sendsSubmit disabledState)
   let opened := ModelForm.openState (model := Shipping.Parcel) direct
     { grams := 40000, speed := .economy } Env.nil supply
   let some button := opened.evaluation.view.controls.find? (·.label == "Set express")
@@ -109,7 +113,8 @@ def run : IO Unit := do
           | .email => .disabled "Email is unavailable."
           | .phone => .enabled
           | .post => .disabled "Post is unavailable.")
-  let preferences : Preferences.Raw := { priority := .normal, channels := ⟨[.email, .post], by decide⟩ }
+  let preferences : Preferences.Raw :=
+    { priority := .normal, channels := ⟨[.email, .post], by decide⟩ }
   let multi := ModelForm.openState (model := Preferences) allUnavailable preferences Env.nil supply
   check "HiddenMultiSelectReportsEveryUnavailableValue"
     (multi.evaluation.checks.map (·.message) ==

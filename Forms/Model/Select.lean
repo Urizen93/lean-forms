@@ -14,8 +14,6 @@ structure SelectOption (α : Type) where
 structure SelectOptions (Key α : Type) where
   keyOf : α → Key
   options : List (SelectOption α)
-  /-- When absent, the listed option determines held-value availability by key. -/
-  heldAvailability? : Option (α → OptionAvailability)
   keys_nodup : options.map (keyOf ·.start) |>.Nodup := by simp <;> decide
   labels_nodup : options.map SelectOption.label |>.Nodup := by simp <;> decide
 
@@ -32,7 +30,6 @@ def SelectOptions.withAvailability
   (availability : α → OptionAvailability)
   : SelectOptions Key α where
   keyOf := options.keyOf
-  heldAvailability? := some availability
   options := options.options.map fun option =>
     { option with available := availability option.start }
   keys_nodup := by simpa [Function.comp_def] using options.keys_nodup
@@ -58,7 +55,6 @@ def SelectOptions.tabsLabeled
   (labels_nodup : ((List.finRange n).map (tab label) |>.map SelectOption.label).Nodup)
   : SelectOptions (Fin n) (Fin n) where
   keyOf := id
-  heldAvailability? := none
   options := (List.finRange n).map (tab label)
   keys_nodup := by simpa [tab, Function.comp_def] using List.nodup_finRange n
   labels_nodup
@@ -112,18 +108,6 @@ def SelectOptions.find?
   (key : Key)
   : Option (SelectOption α) :=
   options.options.find? fun option => decide (options.key option = key)
-
-def SelectOptions.heldAvailability
-  {Key α : Type}
-  [DecidableEq Key]
-  (options : SelectOptions Key α)
-  (value : α)
-  : OptionAvailability :=
-  match options.heldAvailability? with
-  | some available => available value
-  | none => match options.find? (options.keyOf value) with
-    | none => .enabled
-    | some option => option.available
 
 def SelectOptions.choose
   {Key α : Type}

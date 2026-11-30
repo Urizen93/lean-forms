@@ -62,7 +62,7 @@ def run : IO Unit := do
       toJson invalid.value == toJson edited.value)
   let visible ← apply edited "Amount (CHF)" (some (.text "100"))
   check "TableCellVisibility" (((rendered visible).controls.filter (·.label == "Receipt attached")).length == 2)
-  let disabled := Component.readOnlyWhen (.const true) ExpenseReport.form
+  let disabled := Component.disabledWhen (.const true) ExpenseReport.form
   let disabledState ← IO.ofExcept (ModelForm.execute (model := ExpenseReport) disabled
     (ModelForm.openState (model := ExpenseReport) (supply := supply) disabled ExpenseReport.initial Env.nil)
     (.apply (← key opened "Remove") none))

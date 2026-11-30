@@ -123,8 +123,7 @@ def run : IO Unit := do
     (← combobox again "Country").options == ["Germany", "France", "Netherlands", "Switzerland"])
   check "LookupDependencyInRequest"
     (fetches chosen ==
-      [Api.request DeliveryEndpoint.country Country.germany,
-        Api.request DeliveryEndpoint.cities ({ country := .germany, text := "" } : CitySearch)])
+      [Api.request DeliveryEndpoint.cities ({ country := .germany, text := "" } : CitySearch)])
   let cities ← settle chosen
   check "LookupDependentMatches"
     ((← combobox cities "City").options == ["Berlin", "Hamburg", "Munich"])

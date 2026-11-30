@@ -66,74 +66,12 @@ private def restrictedForm : Component [] Restricted.Raw :=
     .field path[Restricted.Field.locked] "Locked" .checkbox,
     .lookup path[Restricted.Field.partner] "Business partner"
       (.const (Api.source BusinessPartnersEndpoint.search))
-      (.const (Api.source BusinessPartnersEndpoint.resolve))
       { inputs := inputs[path[Restricted.Field.locked]]
         run := fun locked candidate =>
           if locked then .disabled "Selection is locked."
           else BusinessPartners.availability candidate }]
 
-private def submitBlocked (state : State) : Bool :=
-  !(ModelForm.submit { state with outbox := [] }).outbox.contains .submit
-
-private def resolve
-  (state : State)
-  (id : String)
-  (response : Except String (Option (LookupCandidate String BusinessPartnerData)))
-  : IO State := do
-  let request := Api.request BusinessPartnersEndpoint.resolve id
-  let response := response.map toJson
-  execute state (.loaded (← pendingFetch state request) response)
-
-private def selected (id : String) : IO State := do
-  let value : BusinessPartnerSelection.Raw :=
-    { partner := some { id, displayText := "Saved partner" } }
-  let definition := FormDefinition.ofModel BusinessPartnerSelection BusinessPartners.form value
-  let (opened, _) ← IO.ofExcept (definition.openState (toJson value) supply)
-  return opened
-
-private def checkSelection : IO Unit := do
-  let blocked ← selected "alpine"
-  check "HeldLookupWaitsForResolution" (submitBlocked blocked &&
-    blocked.evaluation.checks.map (·.message) == ["Checking the selected value…"])
-  let failed ← resolve blocked "alpine" (.error "Network unavailable.")
-  check "FailedLookupResolutionBlocksSubmit" (submitBlocked failed &&
-    failed.evaluation.checks.map (·.message) ==
-      ["Could not check the selected value: Network unavailable."])
-  let missing ← resolve blocked "alpine" (.ok none)
-  check "MissingLookupResolutionBlocksSubmit" (submitBlocked missing &&
-    missing.evaluation.checks.map (·.message) == ["The selected value is no longer available."])
-  let active := BusinessPartners.candidates.find? (·.reference.id == "barcelona")
-  let mismatched ← resolve blocked "alpine" (.ok active)
-  check "MismatchedLookupResolutionBlocksSubmit" (submitBlocked mismatched &&
-    mismatched.evaluation.checks.map (·.message) == ["The selected value could not be resolved."])
-  let candidate := BusinessPartners.candidates.find? (·.reference.id == "alpine")
-  let resolved ← resolve blocked "alpine" (.ok candidate)
-  let narrowed ← settle (← type resolved "nothing matches this")
-  check "HeldLookupAvailabilityIndependentOfSearch" (submitBlocked narrowed &&
-    narrowed.evaluation.checks.map (·.message) == ["Account is blocked."])
-  let initial ← selected "barcelona"
-  let resolved ← resolve initial "barcelona" (.ok active)
-  let narrowed ← settle (← type resolved "nothing matches this")
-  check "AvailableHeldLookupSurvivesSearchChange" (!submitBlocked narrowed &&
-    narrowed.evaluation.checks.isEmpty)
-  let cleared ← execute failed (.apply
-    (← control BusinessPartners.form failed "Clear").key none)
-  check "ClearingLookupRemovesResolutionError" (cleared.value.partner.isNone &&
-    cleared.evaluation.checks.isEmpty && !submitBlocked cleared)
-  let hidden := Component.visibleWhen (.const false) BusinessPartners.form
-  let initial : BusinessPartnerSelection.Raw :=
-    { partner := some { id := "alpine", displayText := "Saved partner" } }
-  let opened := ModelForm.load hidden <|
-    ModelForm.openState (model := BusinessPartnerSelection) hidden initial Env.nil supply
-  let request := Api.request BusinessPartnersEndpoint.resolve "alpine"
-  let loaded ← IO.ofExcept (ModelForm.execute (model := BusinessPartnerSelection) hidden opened
-    (.loaded (← pendingFetch opened request) (.ok (toJson candidate))))
-  check "HiddenLookupResolvesAndBlocksSubmit" (loaded.evaluation.view.controls.isEmpty &&
-    loaded.evaluation.checks.map (·.message) == ["Account is blocked."] &&
-    !(ModelForm.submit loaded).outbox.contains .submit)
-
 def run : IO Unit := do
-  checkSelection
   let results ← IO.ofExcept
     ((LookupResults.select BusinessPartners.candidates (fun _ => True) 5).mapError toString)
   let decoded ← IO.ofExcept

@@ -147,7 +147,7 @@ def Order.form {Γ : Context} : Component Γ Order.Raw :=
           inputs := inputs[path[Order.Field.quantity], path[Order.Field.unitPrice]]
           run := fun quantity price => s!"CHF {swiss (quantity * price)}"
         })]),
-    .readOnlyWhen
+    .disabledWhen
       (condition := {
         inputs := inputs[path[Order.Field.quantity]]
         run := fun quantity => decide (quantity > 10)

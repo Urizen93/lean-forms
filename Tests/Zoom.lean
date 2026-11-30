@@ -58,7 +58,7 @@ def run : IO Unit := do
       (.field .self "Street" .text))
   let nestedControl ← firstControl nested person Env.nil
   check "ZoomComposes" (nestedControl.key == control.key && nestedControl.location == control.location)
-  let disabled := Component.readOnlyWhen (.const true) focused
+  let disabled := Component.disabledWhen (.const true) focused
   check "ZoomHonorsDisabled"
     (match perform disabled person control.key (some (.text "Blocked")) Env.nil with
     | .error (.stale (.invocation .disabled)) => true

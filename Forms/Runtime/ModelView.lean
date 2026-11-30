@@ -434,15 +434,11 @@ def evaluateChoices
   let checked := (written.get value env).val.map options.keyOf
   let control := targetControl written .select ambient target location (label.eval value env)
     disabled (.choices (checked.map Key.encode) (selectable options))
-  let errors := (written.get value env).val.filterMap fun item =>
-    match options.heldAvailability item with
-    | .enabled => none
-    | .disabled reason => some reason
   { output := ()
     locals := ()
     view := control
     requests := []
-    checks := (evaluateCheck .self (.const errors) value env control.location).checks
+    checks := []
     pending := []
     apply := fun route trigger => do
       if disabled then throw (.invalid .disabled)
@@ -480,14 +476,11 @@ def evaluateSelect
   let shown := if options.options.any (options.key · == selected) then Key.encode selected else ""
   let control := targetControl written .select ambient target location (label.eval value env)
     disabled ({ selected := shown, options := selectable options } : Display.ChoiceInput)
-  let errors := match options.heldAvailability (written.get value env) with
-    | .enabled => []
-    | .disabled reason => [reason]
   { output := ()
     locals := ()
     view := control
     requests := []
-    checks := (evaluateCheck .self (.const errors) value env control.location).checks
+    checks := []
     pending := []
     apply := fun route trigger => do
       if disabled then throw (.invalid .disabled)
@@ -636,16 +629,16 @@ def evaluateNode
     { output := body.output
       locals := body.locals
       view := fun content => if availability == .hidden then .hidden else body.view content
-      requests := body.requests
+      requests := if availability == .hidden then [] else body.requests
       checks := body.checks
       pending := if availability == .hidden then [] else body.pending
       apply := fun route trigger => match availability, trigger with
         | .hidden, .input ..
         | .hidden, .react
         | .hidden, .resume .. => throw (.invalid .hidden)
-        | .readOnly, .input .. => throw (.invalid .disabled)
-        | .readOnly, .react
-        | .readOnly, .resume ..
+        | .disabled, .input .. => throw (.invalid .disabled)
+        | .disabled, .react
+        | .disabled, .resume ..
         | .enabled, .input ..
         | .enabled, .react
         | .enabled, .resume .. => body.apply route trigger }
@@ -885,11 +878,12 @@ def evaluate
   (controlMessages : List ControlMessage)
   : Evaluated Γ α component.LocalState β :=
   let ambient := Ambient.of fetchState diagnostics controlMessages
-  -- Collect checks before exposing them to diagnostic consumers.
   let checked := (evaluateNode component.node value env ambient locals {} []).closed
-  let checks := checked.checks.eraseDups
-  let rendering := Ambient.of fetchState (diagnostics ++ checks) controlMessages
-  let evaluated := (evaluateNode component.node value env rendering locals {} []).closed
+  let checks := checked.checks
+  /- Checks are only known after a pass; a second one shows them at controls and in `.issues`. -/
+  let evaluated := if checks.isEmpty then checked else
+    let shown := Ambient.of fetchState (diagnostics ++ checks) controlMessages
+    (evaluateNode component.node value env shown locals {} []).closed
   { toNodeEvaluation := { evaluated with view := evaluated.view.dedupe, checks }
     toAmbient := ambient
     value, env }

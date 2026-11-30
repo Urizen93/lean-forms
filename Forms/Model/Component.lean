@@ -206,13 +206,13 @@ def Component.visibleWhen
   : Component Γ α β :=
   .withAvailability ((fun visible => if visible then .enabled else .hidden) <$> condition) body
 
-def Component.readOnlyWhen
+def Component.disabledWhen
   {Γ : Context}
   {α β : Type}
   (condition : Computation Γ α Bool)
   (body : Component Γ α β)
   : Component Γ α β :=
-  .withAvailability ((fun readOnly => if readOnly then .readOnly else .enabled) <$> condition) body
+  .withAvailability ((fun disabled => if disabled then .disabled else .enabled) <$> condition) body
 
 abbrev Component.select
   {Γ : Context}
@@ -259,7 +259,6 @@ def SelectOptions.ofValues
   (labels_nodup : (options.map (·.label)).Nodup)
   : SelectOptions (Constructors.Tag β) β where
   keyOf := Constructors.tag
-  heldAvailability? := none
   options := options.map fun option =>
     { label := option.label, start := option.value, available := .enabled }
   keys_nodup := by simpa [List.map_map, Function.comp_def] using tags_nodup
@@ -614,9 +613,7 @@ def Component.enumWithAvailability
   (labels_nodup : (options.map (·.label)).Nodup := by decide)
   : Component Γ α :=
   .sequence
-    (.checkAt path ((fun available chosen => match available chosen with
-        | .enabled => []
-        | .disabled reason => [reason])
+    (.checkAt path ((fun available chosen => (available chosen).errors)
       <$> availability <*> { inputs := inputs[path], run := id })) <|
   .select path label ((SelectOptions.ofValues options tags_nodup labels_nodup).withAvailability <$>
     availability)
@@ -633,10 +630,7 @@ def Component.enumSetWithAvailability
   (labels_nodup : (options.map (·.label)).Nodup := by decide)
   : Component Γ α :=
   .sequence
-    (.checkAt path ((fun available chosen => chosen.val.filterMap fun item =>
-        match available item with
-        | .enabled => none
-        | .disabled reason => some reason)
+    (.checkAt path ((fun available chosen => chosen.val.flatMap (available · |>.errors))
       <$> availability <*> { inputs := inputs[path], run := id })) <|
   .choices path label ((SelectOptions.ofValues options tags_nodup labels_nodup).withAvailability <$>
     availability)
@@ -790,7 +784,6 @@ def Component.choice
   : Component Γ α :=
   let options : SelectOptions _ β := {
     keyOf := Constructors.tag
-    heldAvailability? := none
     options := branches.map fun branch => {
       label := branch.label
       start := Constructors.inject branch.constructor branch.initial

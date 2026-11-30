@@ -172,7 +172,7 @@ def run : IO Unit := do
       focuses rowVisited == [.edit [.field "expenses", .item secondId, .field "description"]])
 
   let fields : Component [] Person.Raw := .group "Fields" [
-    .readOnlyWhen (.const true) (.field path[Person.Field.name] "Name" .text),
+    .disabledWhen (.const true) (.field path[Person.Field.name] "Name" .text),
     .field path[Person.Field.age] "Age" .natural]
   let view := (fields.evaluate Person.initial Env.nil).view
   check "ResolutionSkipsDisabledTargets"

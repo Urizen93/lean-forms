@@ -63,8 +63,6 @@ structure CitySearch where
 endpoints DeliveryEndpoint where
   | countries : String → LookupResults Country Unit at "/api/countries"
   | cities : CitySearch → LookupResults String Unit at "/api/cities"
-  | country : Country → Option (LookupCandidate Country Unit) at "/api/countries/resolve"
-  | city : CitySearch → Option (LookupCandidate String Unit) at "/api/cities/resolve"
 
 def Delivery.form : Component [] Delivery.Raw :=
   .group "Delivery" [
@@ -72,18 +70,13 @@ def Delivery.form : Component [] Delivery.Raw :=
       if before.country.map (·.id) == after.country.map (·.id) then 1
       else .write path[Delivery.Field.city] (.const none)) <|
       .lookup path[Delivery.Field.country] "Country"
-        (.const (Api.source DeliveryEndpoint.countries))
-        (.const (Api.source DeliveryEndpoint.country)) (.const OptionAvailability.always),
-    .readOnlyWhen { inputs := inputs[path[Delivery.Field.country]], run := Option.isNone } <|
+        (.const (Api.source DeliveryEndpoint.countries)) (.const OptionAvailability.always),
+    .disabledWhen { inputs := inputs[path[Delivery.Field.country]], run := Option.isNone } <|
       .lookup path[Delivery.Field.city] "City"
         { inputs := inputs[path[Delivery.Field.country]]
           run := fun country text => match country with
             | some country => Api.source DeliveryEndpoint.cities { country := country.id, text }
             | none => .pure .empty }
-        { inputs := inputs[path[Delivery.Field.country]]
-          run := fun country id => match country with
-            | some country => Api.source DeliveryEndpoint.city { country := country.id, text := id }
-            | none => .pure none }
         (.const OptionAvailability.always)]
 
 def Delivery.initial : Delivery.Raw := ⟨none, none⟩
@@ -103,10 +96,6 @@ def answer
   : (named : DeliveryEndpoint) → named.signature.Input → Option named.signature.Output
   | .countries, (text : String) =>
     (LookupResults.select (countries.map LookupCandidate.ofReference) (mentions text) 5).toOption
-  | .country, (country : Country) =>
-    some (some (LookupCandidate.ofReference { id := country, displayText := country.name }))
-  | .city, (search : CitySearch) =>
-    some ((search.country.cities.find? (·.id == search.text)).map LookupCandidate.ofReference)
   | .cities, (search : CitySearch) =>
     (LookupResults.select (search.country.cities.map LookupCandidate.ofReference) (mentions search.text) 5).toOption
 

@@ -5,15 +5,6 @@ public import Forms.Model.Select
 public section
 namespace Forms.Model
 
-theorem SelectOptions.heldAvailability_withAvailability
-  {Key α : Type}
-  [DecidableEq Key]
-  (options : SelectOptions Key α)
-  (availability : α → OptionAvailability)
-  (value : α)
-  : (options.withAvailability availability).heldAvailability value = availability value := by
-  rfl
-
 theorem SelectOptions.choose_spec
   {Key α : Type}
   [DecidableEq Key]

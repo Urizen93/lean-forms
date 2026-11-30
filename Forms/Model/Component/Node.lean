@@ -69,10 +69,12 @@ abbrev Editor.optional
     : Editor (Option α) :=
   .formatted (format.optional blank)
 
+/-- `hidden` and `disabled` stop the user changing the value; it is still kept, submitted and
+checked, and actions can still change it. -/
 inductive Availability where
   | enabled
   | hidden
-  | readOnly
+  | disabled
   deriving DecidableEq, Repr
 
 inductive CollectionDisplay (Γ : Context) (α β : Type) : (columns : Nat) → Type 1 where
