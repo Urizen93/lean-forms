@@ -16,8 +16,8 @@ structure SupplierDetails where
   deriving ToJson, FromJson, DecidableEq
 
 endpoints SupplierEndpoint where
-  | suppliers : List String at "/api/suppliers"
-  | supplier : String → SupplierDetails at "/api/supplier"
+  | suppliers : List String at POST "/api/suppliers"
+  | supplier : String → SupplierDetails at POST "/api/supplier"
 
 def supplierDetails : String → Option SupplierDetails
   | "acme" => some ⟨true⟩

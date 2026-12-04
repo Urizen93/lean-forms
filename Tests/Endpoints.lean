@@ -8,17 +8,19 @@ open Forms.Model
 namespace Tests.Endpoints
 
 endpoints Parenthesized where
-  | read : ((String → Nat)) at "/read"
+  | read : ((String → Nat)) at POST "/read"
   | ping : (Nat) at "/ping"
 
 example : (Api.signature Parenthesized.read).Input = String := rfl
 example : (Api.signature Parenthesized.read).Output = Nat := rfl
 example : (Api.signature Parenthesized.ping).Input = Unit := rfl
 example : (Api.signature Parenthesized.ping).Output = Nat := rfl
+example : Api.method Parenthesized.read = .post := rfl
+example : Api.method Parenthesized.ping = .get := rfl
 
 endpoints Shadowed where
-  | String : String → Nat at "/string"
-  | Nat : Nat → String at "/nat"
+  | String : String → Nat at POST "/string"
+  | Nat : Nat → String at POST "/nat"
 
 example : (Shadowed.signature Shadowed.String).Input = String := rfl
 example : (Shadowed.signature Shadowed.String).Output = Nat := rfl
@@ -26,7 +28,7 @@ example : (Api.signature Shadowed.Nat).Input = Nat := rfl
 example : (Api.signature Shadowed.Nat).Output = String := rfl
 
 endpoints Nested.Shadowed where
-  | String : (String → Nat) at "/nested"
+  | String : (String → Nat) at POST "/nested"
 
 example : (Api.signature Nested.Shadowed.String).Input = String := rfl
 example : (Api.signature Nested.Shadowed.String).Output = Nat := rfl
@@ -48,14 +50,14 @@ structure Item where
   deriving Lean.ToJson, Lean.FromJson
 
 endpoints Parameterized where
-  | item : Item → Nat at "/items/{id}"
+  | item : Item → Nat at POST "/items/{id}"
   | items : Nat at "/items"
 
 example : (Api.pattern Parameterized.item).length = 2 := rfl
 
 endpoints Rest where
   | read : Item → Nat at GET "/items/{id}?text={text}"
-  | write : Item → Nat at "/items/{id}"
+  | write : Item → Nat at POST "/items/{id}"
 
 example : Api.method Rest.read = .get := rfl
 example : Api.method Rest.write = .post := rfl

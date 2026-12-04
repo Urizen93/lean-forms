@@ -8,7 +8,7 @@ public meta import Forms.Model.UriEscaped
 namespace Forms.Model
 open Lean
 
-/-- `at GET "/path/{field}?key={field}"`; the method is `POST` unless given. Each `{field}` names a
+/-- `at POST "/path/{field}?key={field}"`; the method is `GET` unless given. Each `{field}` names a
 field of the input, which then is not part of the body. A query field may be an `Option`, left out
 when `none`, or a `List`, repeating its key. GET calls have no body, so every field of their input
 must appear in the path or query. -/
@@ -85,7 +85,7 @@ macro doc:(docComment)? "endpoints " name:ident " where" cases:endpointCase* : c
       if let `($_ → $_) := (⟨Parser.Term.dropParens output⟩ : Term) then
         Macro.throwErrorAt output "endpoints take one input; use a structure"
       let method ← match method with
-        | none => pure .post
+        | none => pure .get
         | some method => match method.getId with
           | `GET => pure .get
           | `POST => pure .post
@@ -171,7 +171,8 @@ macro doc:(docComment)? "endpoints " name:ident " where" cases:endpointCase* : c
       let fieldNames := (names ++ (queryFields endpoint).map (·.2)).toArray.map fun name =>
         mkIdent (.mkSimple name)
       let decodedNames := fieldNames.mapIdx fun index _ => mkIdent (.mkSimple s!"decoded{index}")
-      let result ← `(some ({ $[$fieldNames:ident := $decodedNames],* } : $endpoint.input))
+      let result ← if fieldNames.isEmpty then `(some (⟨⟩ : $endpoint.input))
+        else `(some ({ $[$fieldNames:ident := $decodedNames],* } : $endpoint.input))
       let decoded ← ((pathValues ++ queryValues).zip decodedNames).foldrM (init := result)
         fun (decode, decodedName) rest => `(($decode).bind fun $decodedName => $rest)
       return ← `(Parser.Term.matchAltExpr|

@@ -20,7 +20,7 @@ structure Tally where
   deriving FormModel
 
 endpoints TallyEndpoint where
-  | next : Nat → Nat at "/api/next"
+  | next : Nat → Nat at POST "/api/next"
 
 private def note (text : String) : Action [] Tally.Raw :=
   .write path[Tally.Field.log] { inputs := inputs[path[Tally.Field.log]], run := (· ++ text) }

@@ -78,9 +78,8 @@ def Delivery.searchText (text : String) : Option String :=
   if text.isEmpty then none else some text
 
 endpoints DeliveryEndpoint where
-  | countries : CountrySearch → LookupResults Country Unit at GET "/api/countries?text={text}"
-  | cities : CitySearch → LookupResults String Unit
-    at GET "/api/countries/{country}/cities?text={text}"
+  | countries : CountrySearch → LookupResults Country Unit at "/api/countries?text={text}"
+  | cities : CitySearch → LookupResults String Unit at "/api/countries/{country}/cities?text={text}"
 
 def Delivery.form : Component [] Delivery.Raw :=
   .group "Delivery" [
