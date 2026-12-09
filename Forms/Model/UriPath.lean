@@ -67,29 +67,29 @@ def UriPathParameter.parse? : (parameter : UriPathParameter) → UriEscaped → 
   | .enum (α := α) (finEnum := _) (escaped := _) => fun segment =>
     (FinEnum.toList α).find? (toUriEscaped · == segment)
 
-/-- Types allowed as endpoint path parameters: the values of some `UriPathParameter`, so free text
-is not. -/
+/-- Types allowed as endpoint path parameters: those isomorphic to the values of some
+`UriPathParameter`, so free text is not. -/
 class UriPathValue (α : Type) where
   parameter : UriPathParameter
-  value_eq : parameter.Value = α
+  equiv : parameter.Value ≃ α
 
 def toUriPathSegment {α : Type} [path : UriPathValue α] (value : α) : UriEscaped :=
-  path.parameter.render (cast path.value_eq.symm value)
+  path.parameter.render (path.equiv.symm value)
 
 def fromUriPathSegment? {α : Type} [path : UriPathValue α] (segment : UriEscaped) : Option α :=
-  cast (congrArg Option path.value_eq) (path.parameter.parse? segment)
+  (path.parameter.parse? segment).map path.equiv
 
 instance : UriPathValue Uuid where
   parameter := .id
-  value_eq := rfl
+  equiv := Equiv.refl Uuid
 
 instance : UriPathValue Nat where
   parameter := .nat
-  value_eq := rfl
+  equiv := Equiv.refl Nat
 
 instance {α : Type} [FinEnum α] [ToUriEscaped α] : UriPathValue α where
   parameter := .enum α
-  value_eq := rfl
+  equiv := Equiv.refl α
 
 inductive UriPathSegment : Type 1 where
   | static (segment : UriEscaped)
