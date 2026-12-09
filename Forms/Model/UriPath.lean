@@ -61,6 +61,36 @@ def UriPathParameter.render : (parameter : UriPathParameter) → parameter.Value
   | .nat => fun n : Nat => toUriEscaped n
   | .enum (α := α) (finEnum := _) (escaped := escaped) => fun value : α => escaped.toUriEscaped value
 
+def UriPathParameter.parse? : (parameter : UriPathParameter) → UriEscaped → Option parameter.Value
+  | .id => fun segment => (fromUriEscaped? segment : Option Uuid)
+  | .nat => fun segment => (fromUriEscaped? segment : Option Nat)
+  | .enum (α := α) (finEnum := _) (escaped := _) => fun segment =>
+    (FinEnum.toList α).find? (toUriEscaped · == segment)
+
+/-- Types allowed as endpoint path parameters: the values of some `UriPathParameter`, so free text
+is not. -/
+class UriPathValue (α : Type) where
+  parameter : UriPathParameter
+  value_eq : parameter.Value = α
+
+def toUriPathSegment {α : Type} [path : UriPathValue α] (value : α) : UriEscaped :=
+  path.parameter.render (cast path.value_eq.symm value)
+
+def fromUriPathSegment? {α : Type} [path : UriPathValue α] (segment : UriEscaped) : Option α :=
+  cast (congrArg Option path.value_eq) (path.parameter.parse? segment)
+
+instance : UriPathValue Uuid where
+  parameter := .id
+  value_eq := rfl
+
+instance : UriPathValue Nat where
+  parameter := .nat
+  value_eq := rfl
+
+instance {α : Type} [FinEnum α] [ToUriEscaped α] : UriPathValue α where
+  parameter := .enum α
+  value_eq := rfl
+
 inductive UriPathSegment : Type 1 where
   | static (segment : UriEscaped)
   | parameter (parameter : UriPathParameter)

@@ -263,7 +263,7 @@ def run : IO Unit := do
         (.load {
           inputs := inputs[.ui (Ref.here : InputRef _ String)]
           run := fun description =>
-            .fetch { method := .get, url := uri!"/row/{description}", body := none }
+            .fetch { method := .get, url := uri!"/row?description={description}", body := none }
               (Lean.fromJson? (α := Nat)) }
           (fun status => .output (.const (match status with
             | .ready value => value
@@ -274,7 +274,7 @@ def run : IO Unit := do
     "" remoteColumns
   let remoteRows := remoteTable.evaluate (Collection.numbered ["one", "two"]) Env.nil
   check "EvaluationColumnRequestsUseEarlierCellOutputs"
-    (remoteRows.requests.map (toString ·.url) == ["/row/one", "/row/two"] && remoteRows.output == [0, 0])
+    (remoteRows.requests.map (toString ·.url) == ["/row?description=one", "/row?description=two"] && remoteRows.output == [0, 0])
   let some firstRequest := remoteRows.requests.head? | throw (IO.userError "Missing row request")
   let rowCache := respond {} firstRequest (Lean.toJson (21 : Nat))
   let loadedRows :=

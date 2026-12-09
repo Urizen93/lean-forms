@@ -3,6 +3,7 @@ module
 public import Forms.Model.Component
 public import Forms.Model.SearchSelect
 public meta import Forms.Model.Derive
+public meta import Forms.Deriving.FinEnum
 
 @[expose] public section
 namespace Forms.ExampleForms
@@ -13,6 +14,15 @@ inductive PartnerStanding where
   | active
   | blocked
   deriving DecidableEq, Repr, ToJson, FromJson
+
+/-- The Web3 prediction-lookup entities this form queries. -/
+inductive PredictionEntity where
+  | businessPartnerWithMetadataAndDetails
+  deriving DecidableEq, FinEnum
+
+instance : ToUriEscaped PredictionEntity where
+  toUriEscaped
+    | .businessPartnerWithMetadataAndDetails => { value := "BusinessPartnerWithMetadataAndDetails" }
 
 structure BusinessPartner where
   documentId : Option Uuid
@@ -36,7 +46,7 @@ def BusinessPartner.decodeResults
   (LookupResults.ofList candidates more).mapError toString
 
 def BusinessPartner.request (documentId : Uuid) (text : String) : HttpRequest :=
-  let entity : UriEscaped := { value := "BusinessPartnerWithMetadataAndDetails" }
+  let entity := PredictionEntity.businessPartnerWithMetadataAndDetails
   let page : Uuid := { value := "00000000-0000-0000-0000-000000000000", canonical := by decide }
   let search := if text.isEmpty then none else some text
   let offset := 0

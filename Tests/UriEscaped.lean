@@ -45,6 +45,15 @@ example : UriEscapedPath := uri!"/a b"
 #guard_msgs (error) in
 example : UriEscapedPath := uri!"/count{(1 : Nat)}"
 
+/--
+error: failed to synthesize instance of type class
+  UriPathValue String
+
+Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
+-/
+#guard_msgs (error) in
+example : UriEscapedPath := uri!"/search/{"free text"}"
+
 /-- error: A query key cannot be interpolated -/
 #guard_msgs (error) in
 example : UriEscapedPath := uri!"/a?{"k"}=1"
@@ -93,6 +102,9 @@ def run : IO Unit := do
   check "List query values must repeat the key"
     (toString (uri!"/a?id={ids}&x=y") == "/a?id=1&id=2&id=3&x=y")
   let none' : Option Nat := none
+  check "uri! path values must render like uriPath!"
+    (toString (uri!"/documents/{Kind.invoice}/{uuid}/{(7 : Nat)}?q={"a b"}") ==
+      "/documents/invoice/0b6c2a4e-8f3d-4c1a-9e7b-5d2f1a3c4b6e/7?q=a%20b")
   check "Absent query values must be left out"
     (toString (uri!"/a?x={none'}&y={some (1 : Nat)}") == "/a?y=1")
   check "Strings must be percent-encoded"

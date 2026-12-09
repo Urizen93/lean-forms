@@ -123,8 +123,9 @@ private meta def parseUri (path : TSyntax `interpolatedStrKind) : MacroM UriSynt
           value := ← part path value "An interpolated value must be a whole query value" }
   return { segments, query }
 
-/-- A `UriEscapedPath`. Each `{value}` is a whole segment or query value rendered by
-`ToUriEscaped`; a query value may also be an `Option` or a `List`, see `ToUriQueryValues`. -/
+/-- A `UriEscapedPath`. Each `{value}` is a whole segment or query value. A segment must be a
+`UriPathValue` (of type which is a case of UriPathParameter); a query value is rendered by `ToUriQueryValues`, so it may
+also be free text, an `Option` or a `List`. -/
 syntax:max "uri!" interpolatedStr(term) : term
 
 /-- A `UriPath` template; each `{Type}` is a parameter: `{Uuid}`, `{Nat}` or an enum, and
@@ -142,7 +143,7 @@ macro_rules
     let uri ← parseUri path
     let segments ← uri.segments.mapM fun
       | .static text => `(({ value := $(quote text) } : UriEscaped))
-      | .hole term => `(toUriEscaped $term)
+      | .hole term => `(toUriPathSegment $term)
     let query ← uri.query.mapM fun parameter => do
       let key ← `(({ value := $(quote parameter.key) } : UriEscaped))
       match parameter.value with

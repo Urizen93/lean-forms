@@ -44,34 +44,67 @@ endpoints Duplicated where
   | first : Nat at "/same"
   | second : String at "/same"
 
+inductive Shelf where
+  | top
+  | bottom
+  deriving DecidableEq, FinEnum, Lean.ToJson, Lean.FromJson
+
+instance : ToUriEscaped Shelf where
+  toUriEscaped
+    | .top => { value := "top" }
+    | .bottom => { value := "bottom" }
+
 structure Item where
-  id : Nat
+  shelf : Shelf
   text : String
   deriving Lean.ToJson, Lean.FromJson
 
 endpoints Parameterized where
-  | item : Item → Nat at POST "/items/{id}"
+  | item : Item → Nat at POST "/items/{shelf}"
   | items : Nat at "/items"
 
 example : (Api.pattern Parameterized.item).length = 2 := rfl
 
 endpoints Rest where
-  | read : Item → Nat at GET "/items/{id}?text={text}"
-  | write : Item → Nat at POST "/items/{id}"
+  | read : Item → Nat at GET "/items/{shelf}?text={text}"
+  | write : Item → Nat at POST "/items/{shelf}"
 
 example : Api.method Rest.read = .get := rfl
 example : Api.method Rest.write = .post := rfl
 
 structure Untyped where
-  id : Nat
+  shelf : Shelf
 
 endpoints NoJson where
-  | read : Untyped → Nat at GET "/untyped/{id}"
+  | read : Untyped → Nat at GET "/untyped/{shelf}"
+
+
+-- Endpoint path fields need a `UriPathValue`: a `Uuid`, `Nat` or enum, but not free text.
+example : UriPathValue Shelf := inferInstance
+
+structure Numbered where
+  shelf : Shelf
+  position : Nat
+
+endpoints Positions where
+  | read : Numbered → Nat at "/shelves/{shelf}/{position}"
+
+example : UriPathValue Nat := inferInstance
+example : UriPathValue Uuid := inferInstance
+
+/--
+error: failed to synthesize instance of type class
+  UriPathValue String
+
+Hint: Type class instance resolution failures can be inspected with the `set_option trace.Meta.synthInstance true` command.
+-/
+#guard_msgs in
+example : UriPathValue String := inferInstance
 
 /-- error: Fields missing: `text` -/
 #guard_msgs in
 endpoints Incomplete where
-  | read : Item → Nat at GET "/incomplete/{id}"
+  | read : Item → Nat at GET "/incomplete/{shelf}"
 
 /-- error: The method must be GET or POST -/
 #guard_msgs in
@@ -98,10 +131,10 @@ endpoints Unescaped where
 endpoints Unnamed where
   | read : Item → Nat at "/items/{}"
 
-/-- error: path /items/latest overlaps /items/{id} -/
+/-- error: path /items/latest overlaps /items/{shelf} -/
 #guard_msgs in
 endpoints Overlapping where
-  | item : Item → Nat at "/items/{id}"
+  | item : Item → Nat at "/items/{shelf}"
   | latest : Nat at "/items/latest"
 
 end Tests.Endpoints

@@ -130,14 +130,14 @@ class Api (endpoint : Type) [FinEnum endpoint] where
 /-- Puts the field `name`, decoded from a path segment, into the JSON body. -/
 def Api.withField
   {input value : Type}
-  [FromUriEscaped value]
+  [UriPathValue value]
   [ToJson value]
   (body : Json)
   (name : String)
   (_field : input → value)
   (segment : UriEscaped)
   : Option Json := do
-  let decoded : value ← fromUriEscaped? segment
+  let decoded : value ← fromUriPathSegment? segment
   return body.setObjVal! name (toJson decoded)
 
 /-- The values of every query parameter with the key. -/

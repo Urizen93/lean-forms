@@ -9,9 +9,8 @@ namespace Forms.Model
 open Lean
 
 /-- `at POST "/path/{field}?key={field}"`; the method is `GET` unless given. Each `{field}` names a
-field of the input, which then is not part of the body. A query field may be an `Option`, left out
-when `none`, or a `List`, repeating its key. GET calls have no body, so every field of their input
-must appear in the path or query. -/
+field of the input, which then is not part of the body. A path field must be a `UriPathValue` (of type which is a case of UriPathParameter). A query field may be an `Option`, left out when `none`, or a `List`, repeating its key. GET
+calls have no body, so every field of their input must appear in the path or query. -/
 syntax endpointCase := ppLine atomic((docComment)? "| ") ident " : " term " at " (ident)? str
 
 private meta inductive PathPart where
@@ -140,7 +139,7 @@ macro doc:(docComment)? "endpoints " name:ident " where" cases:endpointCase* : c
   let paths ← parsed.mapM fun endpoint => do
     let segments ← endpoint.parts.toArray.mapM fun
       | .static text => `(({ value := $(quote text) } : UriEscaped))
-      | .field name => `(toUriEscaped $(field name))
+      | .field name => `(toUriPathSegment $(field name))
     let query ← endpoint.query.toArray.mapM fun parameter => do
       let key ← `(({ value := $(quote parameter.key) } : UriEscaped))
       match parameter.value with
@@ -165,7 +164,7 @@ macro doc:(docComment)? "endpoints " name:ident " where" cases:endpointCase* : c
     let query := mkIdent `_endpointQuery
     if endpoint.method == .get then
       -- Without a body, the path and query hold every field: build the input directly.
-      let pathValues ← parameters.mapM fun parameter => `(fromUriEscaped? $parameter)
+      let pathValues ← parameters.mapM fun parameter => `(fromUriPathSegment? $parameter)
       let queryValues ← (queryFields endpoint).toArray.mapM fun (key, _) =>
         `(fromUriQueryValues? (Api.queryValues { value := $(quote key) } $query))
       let fieldNames := (names ++ (queryFields endpoint).map (·.2)).toArray.map fun name =>
