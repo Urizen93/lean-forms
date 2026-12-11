@@ -20,7 +20,7 @@ structure Tally where
   deriving FormModel
 
 endpoints TallyEndpoint where
-  | next : Nat → Nat at POST "/api/next"
+  | next : Unit → Nat → Nat at POST "/api/next"
 
 private def note (text : String) : Action [] Tally.Raw :=
   .write path[Tally.Field.log] { inputs := inputs[path[Tally.Field.log]], run := (· ++ text) }
@@ -34,18 +34,18 @@ private def setCount (result : Except String Nat) : Action [] Tally.Raw :=
   | .error _ => note "!"
 
 def sequenced : Component [] Tally.Raw :=
-  .button "Go" <| note "a" * .call TallyEndpoint.next count (fun result => setCount result * note "b") *
+  .button "Go" <| note "a" * .call TallyEndpoint.next (.const ()) count (fun result => setCount result * note "b") *
     note "c"
 
 def chained : Component [] Tally.Raw :=
-  .button "Go" <| .call TallyEndpoint.next count fun first =>
-    setCount first * .call TallyEndpoint.next count fun second => setCount second * note "done"
+  .button "Go" <| .call TallyEndpoint.next (.const ()) count fun first =>
+    setCount first * .call TallyEndpoint.next (.const ()) count fun second => setCount second * note "done"
 
 def hideable : Component [] Tally.Raw :=
   .group "Tally" [
     .field path[Tally.Field.count] "Count" .natural,
     .visibleWhen { inputs := inputs[path[Tally.Field.count]], run := fun count => decide (count < 10) }
-      (.button "Go" (.call TallyEndpoint.next count fun result => setCount result * note "late"))]
+      (.button "Go" (.call TallyEndpoint.next (.const ()) count fun result => setCount result * note "late"))]
 
 private def layoutRequest : HttpRequest := { method := .get, url := uri!"/layout", body := none }
 
@@ -60,12 +60,12 @@ def revealed : Component [] Tally.Raw := named%
           | .loading
           | .failed _ => false }
       (.button "Go" <|
-        .call TallyEndpoint.next { inputs := inputs[path[Tally.Field.count]], run := id }
+        .call TallyEndpoint.next (.const ()) { inputs := inputs[path[Tally.Field.count]], run := id }
           fun (result : Except String Nat) =>
             .write path[Tally.Field.count] (.const (result.toOption.getD 0)))]
 
 def reacting : Component [] Tally.Raw :=
-  .onChange (fun _ _ => .call TallyEndpoint.next count fun (result : Except String Nat) =>
+  .onChange (fun _ _ => .call TallyEndpoint.next (.const ()) count fun (result : Except String Nat) =>
       .write path[Tally.Field.log] (.const (toString (result.toOption.getD 0))))
     (.field path[Tally.Field.count] "Count" .natural)
 

@@ -79,7 +79,7 @@ def Delivery.searchText (text : String) : Option String :=
 
 endpoints DeliveryEndpoint where
   | countries : CountrySearch → LookupResults Country Unit at "/api/countries?text={text}"
-  | cities : CitySearch → LookupResults String Unit at "/api/countries/{country}/cities?text={text}"
+  | cities : CitySearch -> LookupResults String Unit at "/api/countries/{country}/cities?text={text}"
 
 def Delivery.form : Component [] Delivery.Raw :=
   .group "Delivery" [
@@ -112,10 +112,10 @@ instance {Key : Type} (text : String) : DecidablePred (mentions (Key := Key) tex
   fun record => inferInstanceAs (Decidable (record.reference.displayText.toLower.contains text.toLower = true))
 
 def answer
-  : (named : DeliveryEndpoint) → named.signature.Input → Option named.signature.Output
-  | .countries, ({text := text} : CountrySearch) =>
+  : (named : DeliveryEndpoint) → named.signature.Function (Option named.signature.Output)
+  | .countries => fun ({ text } : CountrySearch) =>
     (LookupResults.select (countries.map LookupCandidate.ofReference) (mentions (text.getD "")) 5).toOption
-  | .cities, (search : CitySearch) =>
+  | .cities => fun (search : CitySearch) =>
     (LookupResults.select (search.country.cities.map LookupCandidate.ofReference)
       (mentions (search.text.getD "")) 5).toOption
 

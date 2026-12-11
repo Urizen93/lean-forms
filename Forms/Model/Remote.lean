@@ -102,8 +102,10 @@ def Source.resolve {α : Type} (cache : HttpRequest.Cache) : Source α → Statu
 -- This is needed so that the desired ToJson instance for Unit takes precedence.
 attribute [instance high] instToJsonUnit instFromJsonUnit
 
+/-- `Params` travel in the path and query, `Body` as JSON; `Body` is `none` for calls without one. -/
 structure Api.Signature where
-  Input : Type
+  Params : Type
+  Body : Option Type
   Output : Type
   [outputToJson : ToJson Output]
   [outputFromJson : FromJson Output]
@@ -112,86 +114,87 @@ attribute [instance]
   Api.Signature.outputToJson
   Api.Signature.outputFromJson
 
-/-- Calls send the signature's input in the endpoint's path, query and JSON body, and decode
-its output. Fields in the path or query are left out of the body; GET calls have no body. -/
+/-- The body, `Unit` for calls without one. -/
+@[reducible] def Api.Signature.BodyValue (signature : Api.Signature) : Type :=
+  match signature.Body with
+  | none => Unit
+  | some body => body
+
+/-- `Params → Body → result`, without `Body` for calls without one. -/
+@[reducible] def Api.Signature.Function (signature : Api.Signature) (result : Type) : Type :=
+  match signature.Body with
+  | none => signature.Params → result
+  | some body => signature.Params → body → result
+
+def Api.Signature.curry
+  {result : Type}
+  : (signature : Api.Signature) → (signature.Params → signature.BodyValue → result) →
+    signature.Function result
+  | { Body := none, .. }, call => fun params => call params ()
+  | { Body := some _, .. }, call => fun params body => call params body
+
+def Api.Signature.uncurry
+  {result : Type}
+  : (signature : Api.Signature) → signature.Function result →
+    signature.Params → signature.BodyValue → result
+  | { Body := none, .. }, call => fun params () => call params
+  | { Body := some _, .. }, call => fun params body => call params body
+
+/-- Calls send the signature's parameters in the endpoint's path and query, and its body as JSON,
+and decode its output. -/
 class Api (endpoint : Type) [FinEnum endpoint] where
   signature : endpoint → Api.Signature
   method : endpoint → HttpMethod
   pattern : endpoint → UriPattern
-  path : (named : endpoint) → (signature named).Input → UriEscapedPath
-  body : (named : endpoint) → (signature named).Input → Option Json
-  /-- Rebuilds the input from the path parameters, the query and the body. -/
-  decode : (named : endpoint) → List UriEscaped → List UriQueryParameter → Option Json →
-    Option (signature named).Input
-  path_matches : ∀ named input, (pattern named).matches (path named input)
+  path : (named : endpoint) → (signature named).Params → UriEscapedPath
+  /-- `none` for calls without a body. -/
+  body : (named : endpoint) → (signature named).BodyValue → Option Json
+  /-- Rebuilds the parameters from the path parameters and the query. -/
+  decodeParams : (named : endpoint) → List UriEscaped → List UriQueryParameter →
+    Option (signature named).Params
+  /-- Rebuilds the body; the received body is `none` when the request has none. -/
+  decodeBody : (named : endpoint) → Option Json → Option (signature named).BodyValue
+  path_matches : ∀ named params, (pattern named).matches (path named params)
   disjoint : (FinEnum.toList endpoint).Pairwise fun first second =>
     method first != method second || !(pattern first).overlaps (pattern second)
-
-/-- Puts the field `name`, decoded from a path segment, into the JSON body. -/
-def Api.withField
-  {input value : Type}
-  [UriPathValue value]
-  [ToJson value]
-  (body : Json)
-  (name : String)
-  (_field : input → value)
-  (segment : UriEscaped)
-  : Option Json := do
-  let decoded : value ← fromUriPathSegment? segment
-  return body.setObjVal! name (toJson decoded)
 
 /-- The values of every query parameter with the key. -/
 def Api.queryValues (key : UriEscaped) (query : List UriQueryParameter) : List UriEscaped :=
   query.filterMap fun parameter => if parameter.key = key then some parameter.value else none
 
-/-- Puts the field `name`, decoded from the values of the query parameters `key`, into the JSON
-body. -/
-def Api.withQueryField
-  {input value : Type}
-  [FromUriQueryValues value]
-  [ToJson value]
-  (body : Json)
-  (name : String)
-  (_field : input → value)
-  (key : UriEscaped)
-  (query : List UriQueryParameter)
-  : Option Json := do
-  let decoded : value ← fromUriQueryValues? (Api.queryValues key query)
-  return body.setObjVal! name (toJson decoded)
-
-/-- The JSON object without the fields `names`. -/
-def Api.withoutFields (body : Json) (names : List String) : Json :=
-  match body with
-  | .obj fields => .obj (names.foldl (·.erase ·) fields)
-  | .null => .null
-  | .bool value => .bool value
-  | .num value => .num value
-  | .str value => .str value
-  | .arr values => .arr values
-
 structure Api.Call (endpoint : Type) [FinEnum endpoint] [Api endpoint] where
   named : endpoint
-  input : (Api.signature named).Input
+  params : (Api.signature named).Params
+  body : (Api.signature named).BodyValue
 
+def Api.Call.request
+  {endpoint : Type}
+  [FinEnum endpoint]
+  [Api endpoint]
+  (call : Api.Call endpoint)
+  : HttpRequest :=
+  { method := Api.method call.named
+    url := Api.path call.named call.params
+    body := (Api.body call.named call.body).map (·.compress) }
+
+/-- Takes the parameters, then the body unless the call has none. -/
 def Api.request
   {endpoint : Type}
   [FinEnum endpoint]
   [Api endpoint]
   (named : endpoint)
-  (input : (Api.signature named).Input)
-  : HttpRequest :=
-  { method := Api.method named
-    url := Api.path named input
-    body := (Api.body named input).map (·.compress) }
+  : (Api.signature named).Function HttpRequest :=
+  (Api.signature named).curry fun params body => Api.Call.request { named, params, body }
 
+/-- Takes the parameters, then the body unless the call has none. -/
 def Api.source
   {endpoint : Type}
   [FinEnum endpoint]
   [Api endpoint]
   (named : endpoint)
-  (input : (Api.signature named).Input)
-  : Source (Api.signature named).Output :=
-  .fetch (Api.request named input) fromJson?
+  : (Api.signature named).Function (Source (Api.signature named).Output) :=
+  (Api.signature named).curry fun params body =>
+    .fetch (Api.Call.request { named, params, body }) fromJson?
 
 def Api.scope
   {endpoint : Type}
@@ -213,18 +216,19 @@ def Api.parse
   (FinEnum.toList endpoint).findSome? fun named => do
     guard (request.method == Api.method named)
     let parameters ← (Api.pattern named).parameters? request.url.segments
-    let input ← Api.decode named parameters request.url.query body
-    return ⟨named, input⟩
+    let params ← Api.decodeParams named parameters request.url.query
+    let body ← Api.decodeBody named body
+    return ⟨named, params, body⟩
 
 def Api.serve
   {endpoint : Type}
   [FinEnum endpoint]
   [Api endpoint]
-  (handle : (named : endpoint) → (Api.signature named).Input → Option (Api.signature named).Output)
+  (handle : (named : endpoint) → (Api.signature named).Function (Option (Api.signature named).Output))
   (request : HttpRequest)
   : Option Json := do
   let call ← Api.parse (endpoint := endpoint) request
-  let output ← handle call.named call.input
+  let output ← (Api.signature call.named).uncurry (handle call.named) call.params call.body
   return toJson output
 
 end Forms.Model

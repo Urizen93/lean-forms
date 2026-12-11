@@ -143,7 +143,7 @@ def Application.call
       pure (Model.HttpMethod.get, none)
     | .post => match ← app.readBody label request with
       | .error response => return response
-      | .ok body => pure (Model.HttpMethod.post, some body)
+      | .ok body => pure (Model.HttpMethod.post, if body.isEmpty then none else some body)
     | _ =>
       app.logger.write (TrafficLog.request label)
       return ← respond .notFound (.text "Not found")

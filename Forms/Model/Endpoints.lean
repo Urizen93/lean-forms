@@ -8,9 +8,12 @@ public meta import Forms.Model.UriEscaped
 namespace Forms.Model
 open Lean
 
-/-- `at POST "/path/{field}?key={field}"`; the method is `GET` unless given. Each `{field}` names a
-field of the input, which then is not part of the body. A path field must be a `UriPathValue` (of type which is a case of UriPathParameter). A query field may be an `Option`, left out when `none`, or a `List`, repeating its key. GET
-calls have no body, so every field of their input must appear in the path or query. -/
+/-- `| name : Params → Body → Output at POST "/path/{field}?key={field}"`; the method is `GET`
+unless given. Each `{field}` names a field of `Params`, and every field of `Params` must appear in
+the path or query. A path field must be a `UriPathValue`. A query field may be an `Option`, left out
+when `none`, or a `List`, repeating its key. `Body` is sent as JSON; without it the call has no body,
+and takes no body argument. GET calls never have one. `Params` defaults to `Unit` when only the
+output is given. -/
 syntax endpointCase := ppLine atomic((docComment)? "| ") ident " : " term " at " (ident)? str
 
 private meta inductive PathPart where
@@ -68,7 +71,9 @@ private meta structure EndpointCase where
   ref : Syntax
   doc : Option (TSyntax ``Parser.Command.docComment)
   ctor : Ident
-  input : Term
+  params : Term
+  /-- `none` for calls without a body. -/
+  body : Option Term
   output : Term
   method : EndpointMethod
   path : StrLit
@@ -78,23 +83,29 @@ private meta structure EndpointCase where
 macro doc:(docComment)? "endpoints " name:ident " where" cases:endpointCase* : command => do
   let parsed : Array EndpointCase ← cases.mapM fun
     | case@`(endpointCase| $[$caseDoc]? | $ctor:ident : $type at $[$method]? $path) => do
-      let (input, output) ← match (⟨Parser.Term.dropParens type⟩ : Term) with
-        | `($input → $output) => pure (input, output)
+      let (params, rest) ← match (⟨Parser.Term.dropParens type⟩ : Term) with
+        | `($params → $rest) => pure (params, rest)
         | _ => pure (← `(Unit), type)
+      let (body, output) ← match (⟨Parser.Term.dropParens rest⟩ : Term) with
+        | `($body → $output) => pure (some body, output)
+        | _ => pure (none, rest)
       if let `($_ → $_) := (⟨Parser.Term.dropParens output⟩ : Term) then
-        Macro.throwErrorAt output "endpoints take one input; use a structure"
+        Macro.throwErrorAt output "endpoints take parameters and a body; use structures"
       let method ← match method with
         | none => pure .get
         | some method => match method.getId with
           | `GET => pure .get
           | `POST => pure .post
           | _ => Macro.throwErrorAt method "The method must be GET or POST"
+      if let (some body, .get) := (body, method) then
+        Macro.throwErrorAt body "GET calls have no body"
       let (parts, query) ← pathParts path
       pure {
         ref := case
         doc := caseDoc
         ctor
-        input
+        params
+        body
         output
         method
         path
@@ -113,10 +124,13 @@ macro doc:(docComment)? "endpoints " name:ident " where" cases:endpointCase* : c
   let qualified (ctor : Ident) := mkIdent (name.getId ++ ctor.getId)
   let ctors ← parsed.mapM fun endpoint =>
     `(Parser.Command.ctor| $[$endpoint.doc:docComment]? | $endpoint.ctor:ident)
-  let signatures ← parsed.mapM fun endpoint => withRef endpoint.ref
+  let signatures ← parsed.mapM fun endpoint => withRef endpoint.ref do
+    let body ← match endpoint.body with
+      | none => `(none)
+      | some body => `(some $body)
     `(Parser.Term.matchAltExpr|
       | $(qualified endpoint.ctor):ident =>
-        { Input := $endpoint.input, Output := $endpoint.output })
+        { Params := $endpoint.params, Body := $body, Output := $endpoint.output })
   let pathFields (endpoint : EndpointCase) := endpoint.parts.filterMap fun
     | .field name => some name
     | .static _ => none
@@ -129,8 +143,8 @@ macro doc:(docComment)? "endpoints " name:ident " where" cases:endpointCase* : c
       | .post => `(HttpMethod.post)
     `(Parser.Term.matchAltExpr| | $(qualified endpoint.ctor):ident => $method)
   -- Unhygienic, so that field projections can refer to it.
-  let value := mkIdent `endpointInput
-  let field (name : String) := mkIdent (`endpointInput ++ .mkSimple name)
+  let value := mkIdent `endpointParams
+  let field (name : String) := mkIdent (`endpointParams ++ .mkSimple name)
   let patterns ← parsed.mapM fun endpoint => do
     let parts ← endpoint.parts.toArray.mapM fun
       | .static text => `(some ({ value := $(quote text) } : UriEscaped))
@@ -147,52 +161,41 @@ macro doc:(docComment)? "endpoints " name:ident " where" cases:endpointCase* : c
       | .field name =>
         `((toUriQueryValues $(field name)).map fun value => ({ key := $key, value } : UriQueryParameter))
     `(Parser.Term.matchAltExpr|
-      | $(qualified endpoint.ctor):ident => fun ($value : $endpoint.input) =>
+      | $(qualified endpoint.ctor):ident => fun ($value : $endpoint.params) =>
         ({ segments := [$segments,*], query := [$query,*].flatten } : UriEscapedPath))
   let bodies ← parsed.mapM fun endpoint => do
-    let names := (pathFields endpoint ++ (queryFields endpoint).map (·.2)).toArray.map
-      fun name => quote (k := `term) name
-    let body ← match endpoint.method with
-      | .get => `(none)
-      | .post => `(some (Api.withoutFields (Lean.toJson $value) [$names,*]))
-    `(Parser.Term.matchAltExpr|
-      | $(qualified endpoint.ctor):ident => fun ($value : $endpoint.input) => $body)
-  let decoders ← parsed.mapM fun endpoint => do
+    let body ← match endpoint.body with
+      | none => `(fun (_ : Unit) => none)
+      | some body => `(fun (endpointBody : $body) => some (Lean.toJson endpointBody))
+    `(Parser.Term.matchAltExpr| | $(qualified endpoint.ctor):ident => $body)
+  let paramDecoders ← parsed.mapM fun endpoint => do
     let names := pathFields endpoint
     let parameters := names.toArray.mapIdx fun index _ => mkIdent (.mkSimple s!"parameter{index}")
-    let body := mkIdent `endpointBody
-    let query := mkIdent `_endpointQuery
-    if endpoint.method == .get then
-      -- Without a body, the path and query hold every field: build the input directly.
-      let pathValues ← parameters.mapM fun parameter => `(fromUriPathSegment? $parameter)
-      let queryValues ← (queryFields endpoint).toArray.mapM fun (key, _) =>
-        `(fromUriQueryValues? (Api.queryValues { value := $(quote key) } $query))
-      let fieldNames := (names ++ (queryFields endpoint).map (·.2)).toArray.map fun name =>
-        mkIdent (.mkSimple name)
-      let decodedNames := fieldNames.mapIdx fun index _ => mkIdent (.mkSimple s!"decoded{index}")
-      let result ← if fieldNames.isEmpty then `(some (⟨⟩ : $endpoint.input))
-        else `(some ({ $[$fieldNames:ident := $decodedNames],* } : $endpoint.input))
-      let decoded ← ((pathValues ++ queryValues).zip decodedNames).foldrM (init := result)
-        fun (decode, decodedName) rest => `(($decode).bind fun $decodedName => $rest)
-      return ← `(Parser.Term.matchAltExpr|
-        | $(qualified endpoint.ctor):ident => fun endpointParameters $query _endpointReceived =>
-          match endpointParameters with
-          | [$parameters,*] => $decoded
-          | _ => none)
-    let decoded ← `((Lean.fromJson? $body : Except String $endpoint.input).toOption)
-    let decoded ← (queryFields endpoint).foldrM (init := decoded) fun (key, name) rest =>
-      `((Api.withQueryField $body $(quote name) (fun ($value : $endpoint.input) => $(field name))
-          { value := $(quote key) } $query).bind
-        fun $body => $rest)
-    let decoded ← (names.zip parameters.toList).foldrM (init := decoded) fun (name, parameter) rest =>
-      `((Api.withField $body $(quote name) (fun ($value : $endpoint.input) => $(field name)) $parameter).bind
-        fun $body => $rest)
+    let query := mkIdent `endpointQuery
+    let pathValues ← parameters.mapM fun parameter => `(fromUriPathSegment? $parameter)
+    let queryValues ← (queryFields endpoint).toArray.mapM fun (key, _) =>
+      `(fromUriQueryValues? (Api.queryValues { value := $(quote key) } $query))
+    let fieldNames := (names ++ (queryFields endpoint).map (·.2)).toArray.map fun name =>
+      mkIdent (.mkSimple name)
+    let decodedNames := fieldNames.mapIdx fun index _ => mkIdent (.mkSimple s!"decoded{index}")
+    let result ← withRef endpoint.params <|
+      if fieldNames.isEmpty then `(some (⟨⟩ : $endpoint.params))
+      else `(some ({ $[$fieldNames:ident := $decodedNames],* } : $endpoint.params))
+    let decoded ← ((pathValues ++ queryValues).zip decodedNames).foldrM (init := result)
+      fun (decode, decodedName) rest => `(($decode).bind fun $decodedName => $rest)
     `(Parser.Term.matchAltExpr|
-      | $(qualified endpoint.ctor):ident => fun endpointParameters $query endpointReceived =>
-        let $body := endpointReceived.getD (Lean.Json.mkObj [])
+      | $(qualified endpoint.ctor):ident => fun endpointParameters $query =>
         match endpointParameters with
         | [$parameters,*] => $decoded
         | _ => none)
+  let bodyDecoders ← parsed.mapM fun endpoint => do
+    let decode ← match endpoint.body with
+      | none => `(fun received => match received with
+        | none => some ()
+        | some _ => none)
+      | some body => `(fun received => received.bind fun json =>
+        (Lean.fromJson? json : Except String $body).toOption)
+    `(Parser.Term.matchAltExpr| | $(qualified endpoint.ctor):ident => $decode)
   let signature := mkIdent (name.getId ++ `signature)
   let type ← `($[$doc:docComment]? inductive $name where
     $ctors:ctor*
@@ -207,7 +210,8 @@ macro doc:(docComment)? "endpoints " name:ident " where" cases:endpointCase* : c
     pattern := fun $patterns:matchAlt*
     path := fun $paths:matchAlt*
     body := fun $bodies:matchAlt*
-    decode := fun $decoders:matchAlt*
+    decodeParams := fun $paramDecoders:matchAlt*
+    decodeBody := fun $bodyDecoders:matchAlt*
     path_matches := by
       intro named
       cases named <;> intro _ <;> simp [UriPattern.matches, UriPattern.parameters?]
